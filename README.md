@@ -33,22 +33,22 @@ OP.GG 스타일의 전적 사이트 기능을 직접 구현했습니다.
 ### Backend
 
 ![Java](https://img.shields.io/badge/Java-21-007396?style=flat-square&logo=openjdk&logoColor=white)
-![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.5.11-6DB33F?style=flat-square&logo=springboot&logoColor=white)
+![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.5.16-6DB33F?style=flat-square&logo=springboot&logoColor=white)
 ![Gradle](https://img.shields.io/badge/Gradle-02303A?style=flat-square&logo=gradle&logoColor=white)
 ![Hibernate](https://img.shields.io/badge/JPA%20%2F%20Hibernate-59666C?style=flat-square&logo=hibernate&logoColor=white)
 ![QueryDSL](https://img.shields.io/badge/QueryDSL-5.0-4479A1?style=flat-square)
 ![MyBatis](https://img.shields.io/badge/MyBatis-3.0-C74634?style=flat-square)
 ![Flyway](https://img.shields.io/badge/Flyway-CC0200?style=flat-square&logo=flyway&logoColor=white)
-![MySQL](https://img.shields.io/badge/MySQL-8.0-4479A1?style=flat-square&logo=mysql&logoColor=white)
+![MySQL](https://img.shields.io/badge/MySQL-8.4-4479A1?style=flat-square&logo=mysql&logoColor=white)
 ![Redis](https://img.shields.io/badge/Redis-DC382D?style=flat-square&logo=redis&logoColor=white)
 
-- **Java 21**, **Spring Boot 3.5.11** (Gradle)
+- **Java 21**, **Spring Boot 3.5.16** (Gradle)
 - **Spring Data JPA** + Hibernate (`ddl-auto: validate` — 스키마는 코드가 아닌 마이그레이션으로만 관리)
 - **QueryDSL 5.0** — 동적 · 타입 안전 조회 및 projection
 - **MyBatis 3.0** — 복잡 조회/통계용
 - **Flyway** — DB 스키마 마이그레이션(MySQL)
 - **Redis** — 캐시(Spring Cache) + 전적 갱신 작업 큐
-- **MySQL 8.0**
+- **MySQL 8.4**
 - Spring Boot Actuator (health) + **Micrometer** Prometheus 메트릭, spring-dotenv, Lombok
 
 ### Frontend
@@ -107,7 +107,7 @@ OP.GG 스타일의 전적 사이트 기능을 직접 구현했습니다.
                  ┌───────────┘    │    └──────────────┐
                  ▼                ▼                    ▼
          ┌──────────────┐  ┌────────────┐    ┌──────────────────┐
-         │  MySQL 8.0   │  │  Redis 7   │    │  Riot Games API  │
+         │  MySQL 8.4   │  │  Redis 8   │    │  Riot Games API  │
          │  (JPA/Flyway)│  │ 캐시 + 큐  │    │ (kr / asia)      │
          └──────────────┘  └────────────┘    └──────────────────┘
 ```
@@ -175,6 +175,9 @@ record site/
 ├── nginx/                   앱 입구 nginx 설정(Caddy 뒤, http)
 ├── scripts/
 │   └── deploy.sh            서버 배포 스크립트(.env.enc 복호화 · digest 고정 · IOC 게이트 · DB 백업 · health 검증 · 자동 롤백)
+├── monitoring/              Prometheus · Grafana · Loki · Alloy 설정
+├── mysql/initdb/            최소권한 DB 계정 생성 스크립트
+├── proxy/                   아웃바운드 허용목록 프록시(squid) 설정
 ├── docs/                    설계 · 운영 문서
 ├── docker-compose*.yml      base + dev/prod/ghcr override + 보안·관측 오버레이
 └── .github/workflows/       ci.yml (빌드·푸시) / cd.yml (배포)
@@ -185,7 +188,7 @@ record site/
 ## 로컬 개발 환경
 
 ### 사전 준비
-- JDK 21, Node.js 18+
+- JDK 21, Node.js 20.19+ (Vite 7 요구 사항)
 - Docker / Docker Compose
 - **Riot API 개발 키** ([Riot Developer Portal](https://developer.riotgames.com/))
 
