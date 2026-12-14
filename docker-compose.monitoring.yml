@@ -25,7 +25,7 @@ services:
     logging: { driver: json-file, options: { labels: log_service } }
 
   prometheus:
-    image: prom/prometheus:v3.16.0@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06
+    image: prom/prometheus:v3.17.0@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c
     pull_policy: missing
     container_name: lol-prometheus
     command:
@@ -58,7 +58,7 @@ services:
     restart: unless-stopped
 
   grafana:
-    image: grafana/grafana:13.3.0@sha256:488984b716c0862639f91a698adbe2862677a5a07bad42da5f03f3030883b205
+    image: grafana/grafana:13.4.0@sha256:0dcf4655bb133fe9f477dadc16c89b28d3da234b4598221ea693c391ac0d68b2
     pull_policy: missing
     container_name: lol-grafana
     environment:
@@ -104,7 +104,7 @@ services:
     restart: unless-stopped
 
   loki:
-    image: grafana/loki:3.7.9@sha256:0db216b630ae1f348a1584c67f3cead8b4c1fc839169a39501db664744158e28
+    image: grafana/loki:3.7.11@sha256:4c86f2ad5003304c8da84d29da2279b04eb999d716f8089c88e4fa4a44b0781e
     pull_policy: missing
     container_name: lol-loki
     command: -config.file=/etc/loki/loki-config.yml
@@ -137,7 +137,7 @@ services:
   # Alloy 는 소켓 대신 도커가 남긴 json-file 로그 파일을 읽기 전용으로 tail 한다.
   # 자세한 배경과 파이프라인은 monitoring/alloy/config.alloy 머리말 참고.
   alloy:
-    image: grafana/alloy:v1.21.3@sha256:8ab871206bd2d8f89277f53abffee5f452a293980788d52f85fa183a87a505a4
+    image: grafana/alloy:v1.22.1@sha256:74a1164f67d9ca7aa08e2d83cbe757bfcc1347376f89b90ac41ab1b668881ee9
     pull_policy: missing
     container_name: lol-alloy
     command:
