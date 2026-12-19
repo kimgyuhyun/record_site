@@ -19,16 +19,36 @@ set -eu
 case "$*" in
   "login "*) cat >/dev/null ;;
   "inspect "*lol-nginx) echo probe ;;
-  "inspect "*) echo "sha256:$(printf '%064d' 1)" ;;
+  "inspect --format {{.Image}} "*)
+    [[ $SCENARIO != "missing-${4#lol-}" ]] || exit 1
+    echo "sha256:$(printf '%064d' 1)" ;;
+  "inspect --format {{.Config.Image}} lol-backend")
+    [[ $SCENARIO != missing-backend ]] || exit 1
+    if [[ $SCENARIO == tag ]]; then echo backend:latest; else echo "$OLD_BACKEND"; fi ;;
+  "inspect --format {{.Config.Image}} lol-frontend")
+    [[ $SCENARIO != missing-frontend ]] || exit 1
+    echo "$OLD_FRONTEND" ;;
   "compose "*" up -d --no-build --remove-orphans") echo up >> "$TRACE" ;;
   "compose "*" up -d --no-build")
     echo rollback >> "$TRACE"
+    [[ $BACKEND_IMAGE == "$OLD_BACKEND" && $FRONTEND_IMAGE == "$OLD_FRONTEND" ]] || exit 1
+    touch restored
     [[ $SCENARIO != compose-failure ]] ;;
-  "restart lol-nginx") echo restart >> "$TRACE" ;;
+  "restart lol-nginx")
+    echo restart >> "$TRACE"
+    [[ ! -f restored || $SCENARIO != restart-failure ]] ;;
   "run "*http://backend:8080/actuator/health)
     echo health >> "$TRACE"
-    [[ $SCENARIO == normal ]] || exit 1
+    [[ $SCENARIO == normal || ( -f restored && $SCENARIO != unhealthy ) ]] || exit 1
     echo '{"status":"UP"}' ;;
+  "exec lol-nginx wget "*"Host: kdagg.kozow.com http://127.0.0.1/")
+    echo frontend >> "$TRACE"
+    [[ $SCENARIO != frontend-502 ]] || exit 1
+    echo '<div id="root"></div>' ;;
+  "exec lol-nginx wget "*"Host: kdagg.kozow.com http://127.0.0.1/api/champion-tips?championId=1&sort=recent&size=1")
+    echo backend >> "$TRACE"
+    [[ $SCENARIO != backend-502 ]] || exit 1
+    echo '{"tips":[],"totalCount":0,"hasNext":false}' ;;
   "exec "*mysqldump*) echo fake ;;
   "exec "*sha256sum*) sha256sum nginx/default.conf ;;
   "exec lol-frontend timeout "*|"run "*http://1.1.1.1) exit 1 ;;
@@ -41,24 +61,40 @@ MOCK
 chmod +x bin/*
 repo=ghcr.io/kimgyuhyun/record_site
 digest=$(printf '%064d' 2)
+success='previous images restored and verified'
+failures=0
 
 check(){
   local scenario=$1 expected_status=$2 expected_trace=$3 message=$4 status=0
   : > trace
+  rm -f record_site/restored
   env -i PATH="$tmp/bin:/usr/bin:/bin" HOME="$tmp" TRACE="$tmp/trace" SCENARIO="$scenario" \
     TAG=test GHCR_USER=fake GHCR_TOKEN=fake \
+    OLD_BACKEND="$repo-backend@sha256:$(printf '%064d' 3)" OLD_FRONTEND="$repo-frontend@sha256:$(printf '%064d' 4)" \
     BACKEND_REF="$repo-backend@sha256:$digest" FRONTEND_REF="$repo-frontend@sha256:$digest" \
     timeout 30 bash "$deploy" >output 2>&1 || status=$?
-  if [[ $status != "$expected_status" || $(<trace) != "$expected_trace" || $(<output) != *"$message"* ]]; then
+  if [[ $status != "$expected_status" || $(<trace) != "$expected_trace" || $(<output) != *"$message"* ||
+        ( $scenario != rollback && $(<output) == *"$success"* ) ||
+        ( $scenario != normal && $(<output) == *'deploy OK'* ) ]]; then
     echo "FAIL $scenario (exit $status)"
     tail -4 output
     uniq -c trace
-    exit 1
+    failures=$((failures + 1))
+    return
   fi
   echo "PASS $scenario"
 }
 
 failed=$'up\nrestart'$(printf '\nhealth%.0s' {1..30})
 check normal 0 $'up\nrestart\nhealth\nhardening' 'deploy OK'
-check rollback 1 "$failed"$'\nrollback\nrestart' 'rolled back to previous images'
+restarted="$failed"$'\nrollback\nrestart'
+check missing-backend 1 "$failed" 'rollback unavailable: missing or invalid backend digest'
+check missing-frontend 1 "$failed" 'rollback unavailable: missing or invalid frontend digest'
+check tag 1 "$failed" 'rollback unavailable: missing or invalid backend digest'
+check rollback 1 "$restarted"$'\nhealth\nfrontend\nbackend' "$success"
 check compose-failure 1 "$failed"$'\nrollback' 'rollback compose up failed'
+check restart-failure 1 "$restarted" 'rollback nginx restart failed'
+check unhealthy 1 "$restarted$(printf '\nhealth%.0s' {1..30})" 'rollback backend health check failed'
+check frontend-502 1 "$restarted"$'\nhealth\nfrontend' 'rollback nginx frontend check failed'
+check backend-502 1 "$restarted"$'\nhealth\nfrontend\nbackend' 'rollback nginx backend check failed'
+exit "$failures"
