@@ -169,7 +169,8 @@ if [ "$health_ok" != true ]; then
   log "HEALTH CHECK FAILED → rollback to previous images"
   if [ -n "$prev_backend" ] && [ -n "$prev_frontend" ]; then
     export BACKEND_IMAGE="$prev_backend" FRONTEND_IMAGE="$prev_frontend"
-    "${COMPOSE[@]}" up -d --no-build || true
+    "${COMPOSE[@]}" up -d --no-build || fail "backend health check failed (rollback compose up failed)"
+    docker restart lol-nginx >/dev/null || fail "backend health check failed (rollback nginx restart failed)"
   fi
   fail "backend health check failed (rolled back to previous images)"
 fi
