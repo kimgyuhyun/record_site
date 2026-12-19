@@ -64,7 +64,7 @@ public class MatchService {
 
         // 라이엇 API 에서 최근 매치 20개 조회.
         // 저장된 puuid 가 Riot 에서 복호화 불가(계정 puuid 변경)면 400 이 온다 →
-        // 이름#태그로 현재 puuid 를 재해소·이관(자가치유)한 뒤 그 puuid 로 재시도한다.
+        // 저장된 경기에서 동일 참가자임을 확인해 이관한 뒤 그 puuid 로 재시도한다.
         List<String> matchIdList;
         try {
             matchIdList = riotMatchClient.getMatchIdsByPuuid(puuid, 0, 20);
