@@ -4,12 +4,14 @@ import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.DynamicUpdate;
 
 import java.time.LocalDateTime;
 
 // 챔피언별 운영 팁(코멘트). op.gg 챔피언 팁 게시판처럼 로그인 없이 닉네임으로 한 줄 팁을 남긴다.
 // 대댓글은 없다(단순 코멘트). 추천/비추천으로 인기순 정렬하고, 신고가 누적되면 목록에서 숨긴다.
 @Entity
+@DynamicUpdate // 본문 수정 시 다른 트랜잭션이 갱신한 투표·신고 수와 숨김 상태를 덮어쓰지 않는다.
 @Table(
         name = "champion_tip",
         indexes = @Index(name = "idx_champion_tip_champion", columnList = "champion_id")
