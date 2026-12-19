@@ -40,7 +40,7 @@ const QUEUE_TYPE_BY_SUBTAB = { '전체': undefined, '솔로랭크': 'SOLO', '자
 
 export default function SummonerProfilePage({
   summoner, matchList = [],
-  onRefresh, refreshing, cooldown = 0,
+  onRefresh, refreshing, refreshTimedOut, cooldown = 0,
   onLoadMore, hasMore = false, loadingMore = false,
 }) {
   const [mainTab, setMainTab] = useState('챔피언');
@@ -116,6 +116,11 @@ export default function SummonerProfilePage({
     }}>
       {/* 1. 유저 정보 */}
       <UserInfo summoner={summoner} onRefresh={onRefresh} refreshing={refreshing} cooldown={cooldown} />
+      {refreshTimedOut && (
+        <p role="status" style={{ color: '#e2e8f0', fontSize: 14 }}>
+          전적 갱신 확인 시간이 초과됐습니다. 갱신이 계속 진행 중일 수 있습니다. ‘전적 갱신’을 눌러 다시 시도해 주세요.
+        </p>
+      )}
 
       {/* 2. 메인 탭 — 티어 박스 윗줄 가운데 */}
       <MainTabNav mainTab={mainTab} setMainTab={setMainTab} />

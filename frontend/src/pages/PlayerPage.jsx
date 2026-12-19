@@ -7,6 +7,12 @@ import { parseServerTime } from '../utils/datetime';
 
 // 갱신 작업 진행 상황 폴링 주기(ms)
 const REFRESH_POLL_INTERVAL_MS = 2500;
+const REFRESH_POLL_TIMEOUT_MS = 120_000; // 서버의 중복 갱신 잠금 TTL에 맞춰 재시도 허용
+
+function clearPolling(refresh) {
+  clearTimeout(refresh.pollTimer);
+  clearTimeout(refresh.timeoutTimer);
+}
 
 function parseSlug(slug) {
   const decoded = decodeURIComponent(slug);
@@ -35,7 +41,8 @@ export default function PlayerPage() {
   const [error,      setError]      = useState('');
   const [cooldown,   setCooldown]   = useState(0); // 남은 쿨다운 초
   const cooldownTimer = useRef(null);
-  const pollTimer     = useRef(null); // 갱신 작업 폴링 인터벌
+  const activeRefresh = useRef(null);
+  const [refreshTimedOut, setRefreshTimedOut] = useState(false);
 
   // 페이지 진입 시 rankUpdatedAt 기반으로 남은 쿨다운 계산
   const initCooldown = (summonerData) => {
@@ -66,12 +73,15 @@ export default function PlayerPage() {
     load(name, tagLine, region.toUpperCase());
     return () => {
       if (cooldownTimer.current) clearInterval(cooldownTimer.current);
-      if (pollTimer.current) clearInterval(pollTimer.current); // 다른 소환사로 이동 시 진행 중 폴링 정리
+      if (activeRefresh.current) clearPolling(activeRefresh.current);
+      activeRefresh.current = null;
     };
   }, [region, slug]);
 
   const load = async (name, tagLine, regionUpper) => {
     setLoading(true);
+    setRefreshing(false);
+    setRefreshTimedOut(false);
     setError('');
     setSummoner(null);
     setMatchList([]);
@@ -118,70 +128,87 @@ export default function PlayerPage() {
 
   // 갱신 요청 → 작업 큐에 투입(즉시 jobId) → 완료까지 폴링. 동기 대기 없이 진행률만 갱신한다.
   const handleRefresh = async () => {
-    if (!summoner?.puuid || cooldown > 0 || refreshing) return;
+    if (!summoner?.puuid || cooldown > 0 || activeRefresh.current) return;
+    const refresh = {};
+    activeRefresh.current = refresh;
+    setRefreshTimedOut(false);
     setRefreshing(true);
     setError('');
     try {
       const { data } = await refreshMatches(summoner.puuid);
+      if (activeRefresh.current !== refresh) return;
       // 이미 끝난 작업(쿨다운 창에서 재요청 등)이면 바로 마무리, 아니면 폴링 시작
       if (data.status === 'DONE') {
-        await finishRefresh();
+        await finishRefresh(refresh);
       } else {
-        startPolling(data.jobId);
+        startPolling(data.jobId, refresh);
       }
     } catch (err) {
+      if (activeRefresh.current !== refresh) return;
       console.error(err);
       setError('전적 갱신 요청 중 오류가 발생했습니다.');
       stopRefreshing();
     }
   };
 
-  // jobId 작업이 DONE/FAILED 될 때까지 일정 주기로 진행 상황을 조회한다.
-  const startPolling = (jobId) => {
-    if (pollTimer.current) clearInterval(pollTimer.current);
-    pollTimer.current = setInterval(async () => {
+  // 응답 대기 중에도 상한이 적용되도록 조회와 별도로 타이머를 둔다.
+  const startPolling = (jobId, refresh) => {
+    refresh.timeoutTimer = setTimeout(() => {
+      setRefreshTimedOut(true);
+      stopRefreshing();
+    }, REFRESH_POLL_TIMEOUT_MS);
+
+    const poll = async () => {
       try {
         const { data } = await getRefreshJob(jobId);
+        if (activeRefresh.current !== refresh) return;
 
         if (data.status === 'DONE') {
-          clearInterval(pollTimer.current);
-          await finishRefresh();
+          clearPolling(refresh);
+          await finishRefresh(refresh);
         } else if (data.status === 'FAILED') {
-          clearInterval(pollTimer.current);
           setError('전적 갱신에 실패했습니다. 잠시 후 다시 시도해주세요.');
           stopRefreshing();
+        } else {
+          refresh.pollTimer = setTimeout(poll, REFRESH_POLL_INTERVAL_MS);
         }
       } catch (err) {
+        if (activeRefresh.current !== refresh) return;
         console.error(err);
-        clearInterval(pollTimer.current);
         setError('전적 갱신 상태 조회 중 오류가 발생했습니다.');
         stopRefreshing();
       }
-    }, REFRESH_POLL_INTERVAL_MS);
+    };
+    refresh.pollTimer = setTimeout(poll, REFRESH_POLL_INTERVAL_MS);
   };
 
   // 갱신 완료 후 소환사 정보 + 매치 재조회, 쿨다운 시작.
-  const finishRefresh = async () => {
+  const finishRefresh = async (refresh) => {
     try {
       const { name, tagLine } = parseSlug(slug);
       // 소환사를 먼저 받아 그 puuid로 매치를 조회한다. 갱신 중 puuid가 바뀌었어도
       // (계정 puuid 변경 자가치유) 이전 puuid로 빈 목록을 받는 일이 없도록 순차 처리.
       const sumRes = await getSummoner(name, tagLine, region.toUpperCase());
+      if (activeRefresh.current !== refresh) return;
       const matchRes = await getMatches(sumRes.data.puuid);
+      if (activeRefresh.current !== refresh) return;
       setSummoner(sumRes.data);
       setMatchList(matchRes.data?.content || []);
       setPage(0);
       setHasMore(!(matchRes.data?.last ?? true));
       startCooldownTimer(180);
     } catch (err) {
+      if (activeRefresh.current !== refresh) return;
       console.error(err);
       setError('갱신 결과를 불러오는 중 오류가 발생했습니다.');
     } finally {
-      stopRefreshing();
+      if (activeRefresh.current === refresh) stopRefreshing();
     }
   };
 
   const stopRefreshing = () => {
+    clearPolling(activeRefresh.current);
+    activeRefresh.current = null;
     setRefreshing(false);
   };
 
@@ -235,6 +262,7 @@ export default function PlayerPage() {
       champStats={[]}
       onRefresh={handleRefresh}
       refreshing={refreshing}
+      refreshTimedOut={refreshTimedOut}
       cooldown={cooldown}
       onLoadMore={handleLoadMore}
       hasMore={hasMore}
