@@ -47,37 +47,58 @@ public class RefreshJobStore {
             end
             redis.call('HSET', KEYS[2], 'puuid', ARGV[1], 'status', 'PENDING', 'total', 0, 'done', 0)
             redis.call('EXPIRE', KEYS[2], ARGV[3])
-            redis.call('SET', KEYS[1], ARGV[2], 'EX', ARGV[4])
+            redis.call('SET', KEYS[1], ARGV[2], 'EX', ARGV[3])
             redis.call('LPUSH', KEYS[3], ARGV[2])
             return {ARGV[2], 'PENDING', '0', '0'}
             """, List.class);
 
-    private static final DefaultRedisScript<Long> UPDATE = new DefaultRedisScript<>("""
-            if redis.call('PTTL', KEYS[1]) <= 0 then return 0 end
-            if ARGV[1] == 'done' then
-                return redis.call('HINCRBY', KEYS[1], 'done', 1)
-            end
-            return redis.call('HSET', KEYS[1], ARGV[1], ARGV[2])
-            """, Long.class);
+    // 단일 Redis에서 보관 중인 puuid로 락을 찾고, 상태 전이와 소유권 검사를 같은 스크립트에서 처리한다.
+    private static final DefaultRedisScript<String> UPDATE = new DefaultRedisScript<>("""
+            local key = KEYS[1]
+            if redis.call('PTTL', key) <= 0 then return nil end
+            local job = redis.call('HMGET', key, 'puuid', 'status')
+            if not job[1] then return nil end
+            local lock = 'refresh:lock:' .. job[1]
+            if redis.call('GET', lock) ~= ARGV[1] then return nil end
 
-    // 락 값이 내 jobId 와 같을 때만 삭제(다른 갱신의 락을 건드리지 않는 compare-and-delete).
-    private static final DefaultRedisScript<Long> RELEASE_IF_MINE = new DefaultRedisScript<>(
-            "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end",
-            Long.class);
+            local action = ARGV[2]
+            if action == 'PROCESSING' then
+                if job[2] ~= 'PENDING' then return nil end
+            elseif job[2] ~= 'PROCESSING' then
+                return nil
+            end
+
+            if action == 'done' then
+                redis.call('HINCRBY', key, 'done', 1)
+            elseif action == 'total' then
+                redis.call('HSET', key, 'total', ARGV[5])
+            else
+                redis.call('HSET', key, 'status', action)
+            end
+            redis.call('EXPIRE', key, ARGV[3])
+            if action == 'FAILED' then
+                redis.call('DEL', lock)
+            elseif action == 'DONE' then
+                redis.call('EXPIRE', lock, ARGV[4])
+            else
+                redis.call('EXPIRE', lock, ARGV[3])
+            end
+            return job[1]
+            """, String.class);
 
     private final StringRedisTemplate redis;
-    private final String lockTtl;
+    private final String cooldown;
     private final String jobTtl;
 
     public RefreshJobStore(
             StringRedisTemplate redis,
-            @Value("${riot.refresh.lock-ttl-seconds:120}") int lockTtlSeconds,
+            @Value("${riot.refresh.lock-ttl-seconds:120}") int cooldownSeconds,
             @Value("${riot.refresh.job-ttl-seconds:600}") int jobTtlSeconds) {
-        if (lockTtlSeconds <= 0 || jobTtlSeconds <= 0) {
-            throw new IllegalArgumentException("갱신 TTL은 양수여야 합니다");
+        if (cooldownSeconds <= 0 || jobTtlSeconds < cooldownSeconds) {
+            throw new IllegalArgumentException("작업 TTL은 양수인 쿨다운 이상이어야 합니다");
         }
         this.redis = redis;
-        this.lockTtl = String.valueOf(lockTtlSeconds);
+        this.cooldown = String.valueOf(cooldownSeconds);
         this.jobTtl = String.valueOf(jobTtlSeconds);
     }
 
@@ -85,7 +106,7 @@ public class RefreshJobStore {
     public RefreshJobDto submit(String puuid) {
         String jobId = UUID.randomUUID().toString();
         List<?> result = redis.execute(SUBMIT, List.of(lockKey(puuid), jobKey(jobId), QUEUE_KEY),
-                puuid, jobId, jobTtl, lockTtl);
+                puuid, jobId, jobTtl);
         return new RefreshJobDto(result.get(0).toString(), result.get(1).toString(),
                 parseInt(result.get(2)), parseInt(result.get(3)));
     }
@@ -102,33 +123,29 @@ public class RefreshJobStore {
                 parseInt(hash.get("done")));
     }
 
-    public String puuidOf(String jobId) {
-        Object puuid = redis.opsForHash().get(jobKey(jobId), "puuid");
-        return puuid == null ? null : puuid.toString();
-    }
-
-    public void markProcessing(String jobId) {
-        redis.execute(UPDATE, List.of(jobKey(jobId)), "status", "PROCESSING");
+    // 대기 중인 현재 소유자만 처리 대상으로 넘긴다.
+    public String markProcessing(String jobId) {
+        return update(jobId, "PROCESSING");
     }
 
     public void setTotal(String jobId, int total) {
-        redis.execute(UPDATE, List.of(jobKey(jobId)), "total", String.valueOf(total));
+        redis.execute(UPDATE, List.of(jobKey(jobId)), jobId, "total", jobTtl, cooldown, String.valueOf(total));
     }
 
     public void incrementDone(String jobId) {
-        redis.execute(UPDATE, List.of(jobKey(jobId)), "done");
+        update(jobId, "done");
     }
 
     public void markDone(String jobId) {
-        redis.execute(UPDATE, List.of(jobKey(jobId)), "status", "DONE");
+        update(jobId, "DONE");
     }
 
     public void markFailed(String jobId) {
-        redis.execute(UPDATE, List.of(jobKey(jobId)), "status", "FAILED");
+        update(jobId, "FAILED");
     }
 
-    public void releaseLock(String puuid, String jobId) {
-        redis.execute(RELEASE_IF_MINE, List.of(lockKey(puuid)), jobId);
+    private String update(String jobId, String action) {
+        return redis.execute(UPDATE, List.of(jobKey(jobId)), jobId, action, jobTtl, cooldown);
     }
 
     private int parseInt(Object value) {
