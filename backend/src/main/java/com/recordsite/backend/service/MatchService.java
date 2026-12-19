@@ -111,8 +111,9 @@ public class MatchService {
         CompletableFuture<?>[] tasks = newMatchIds.stream()
                 .map(matchId -> CompletableFuture.runAsync(() -> {
                     try {
-                        matchSaveHelper.saveMatchWithParticipants(matchId, puuid);
-                        savedCount.incrementAndGet();
+                        if (matchSaveHelper.saveMatchWithParticipants(matchId, puuid)) {
+                            savedCount.incrementAndGet();
+                        }
                     } catch (Exception e) {
                         log.warn("매치 저장 실패, 스킵: matchId={}, error={}", matchId, e.getMessage());
                     } finally {
