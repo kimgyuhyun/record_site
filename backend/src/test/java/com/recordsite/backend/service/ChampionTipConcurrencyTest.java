@@ -1,5 +1,7 @@
 package com.recordsite.backend.service;
 
+import com.recordsite.backend.dto.ChampionTipCreateRequest;
+import com.recordsite.backend.dto.ChampionTipUpdateRequest;
 import com.recordsite.backend.entity.ChampionTip;
 import com.recordsite.backend.exception.DuplicateTipInteractionException;
 import com.recordsite.backend.repository.ChampionTipRepository;
@@ -8,10 +10,12 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -36,6 +40,9 @@ class ChampionTipConcurrencyTest {
     @Autowired
     private ChampionTipRepository championTipRepository;
 
+    @Autowired
+    private TransactionTemplate transactionTemplate;
+
     private final List<Long> createdTipIds = new ArrayList<>();
 
     @AfterEach
@@ -43,6 +50,33 @@ class ChampionTipConcurrencyTest {
         // 추천/신고 기록은 FK 의 ON DELETE CASCADE 로 함께 지워진다.
         createdTipIds.forEach(championTipRepository::deleteById);
         createdTipIds.clear();
+    }
+
+    @Test
+    @DisplayName("본문 수정 커밋 전에 반영된 추천·비추천·신고와 숨김 상태가 유지된다")
+    void editPreservesConcurrentInteractions() {
+        Long tipId = championTipService.createTip(new ChampionTipCreateRequest(
+                TEST_CHAMPION_ID, "동시성", "수정 전", "1234", "한국어")).id();
+        createdTipIds.add(tipId);
+
+        transactionTemplate.executeWithoutResult(status -> {
+            championTipService.updateTip(tipId, new ChampionTipUpdateRequest("1234", "수정 후"));
+            // 수정 트랜잭션이 flush되기 전에 다른 스레드에서 각 요청을 커밋한다.
+            CompletableFuture.runAsync(() -> {
+                for (int i = 0; i < 3; i++) {
+                    championTipService.vote(tipId, "UP", newActorKey());
+                }
+                championTipService.vote(tipId, "DOWN", newActorKey());
+                for (int i = 0; i < 5; i++) {
+                    championTipService.report(tipId, newActorKey());
+                }
+            }).orTimeout(30, TimeUnit.SECONDS).join();
+        });
+
+        assertThat(findTip(tipId))
+                .extracting(ChampionTip::getContent, ChampionTip::getUpvotes, ChampionTip::getDownvotes,
+                        ChampionTip::getReportCount, ChampionTip::isHidden)
+                .containsExactly("수정 후", 3, 1, 5, true);
     }
 
     @Test
