@@ -112,8 +112,9 @@ docker exec -e MYSQL_PWD="$db_password" lol-mysql \
 ls -1t "$BACKUP_DIR"/loldb-*.sql.gz 2>/dev/null | tail -n +11 | xargs -r rm -f   # 최근 10개만 보관
 
 # ── 6) 롤백용 현재 이미지 기록 ──
-prev_backend=$(docker inspect --format '{{.Image}}' lol-backend 2>/dev/null || true)
-prev_frontend=$(docker inspect --format '{{.Image}}' lol-frontend 2>/dev/null || true)
+# .Image는 로컬 이미지 ID다. 컨테이너 생성 시 지정한 참조를 읽고 롤백 전에 저장소와 digest를 확인한다.
+prev_backend=$(docker inspect --format '{{.Config.Image}}' lol-backend 2>/dev/null) || prev_backend=
+prev_frontend=$(docker inspect --format '{{.Config.Image}}' lol-frontend 2>/dev/null) || prev_frontend=
 
 # ── 7) 배포 (digest 고정, 서버 재빌드 금지) ──
 export BACKEND_IMAGE="$BACKEND_REF" FRONTEND_IMAGE="$FRONTEND_REF"
@@ -157,21 +158,40 @@ docker restart lol-nginx >/dev/null
 #   JRE 이미지엔 curl 이 없어, 방금 띄운 엣지 nginx 와 같은 이미지의 busybox wget 을 재사용한다.
 #   이름을 여기 다시 적지 않고 컨테이너에서 읽는다 — compose 의 tag@digest 고정과 어긋날 수 없다.
 PROBE_IMAGE=$(docker inspect --format '{{.Config.Image}}' lol-nginx)
-health_ok=false
-for _ in $(seq 1 30); do
-  out=$(docker run --rm --network "$NET" "$PROBE_IMAGE" \
-        wget -qO- --timeout=3 http://backend:8080/actuator/health 2>/dev/null || true)
-  case "$out" in *'"status":"UP"'*) health_ok=true; break;; esac
-  sleep 3
-done
+wait_for_backend(){
+  local out attempt
+  for ((attempt=1; attempt<=30; attempt++)); do
+    if out=$(timeout -k 2 10 docker run --rm --network "$NET" "$PROBE_IMAGE" \
+             wget -qO- --timeout=3 http://backend:8080/actuator/health 2>/dev/null) &&
+       [[ $out == *'"status":"UP"'* ]]; then
+      return 0
+    fi
+    sleep 3 || return 1
+  done
+  return 1
+}
 
-if [ "$health_ok" != true ]; then
-  log "HEALTH CHECK FAILED → rollback to previous images"
-  if [ -n "$prev_backend" ] && [ -n "$prev_frontend" ]; then
-    export BACKEND_IMAGE="$prev_backend" FRONTEND_IMAGE="$prev_frontend"
-    "${COMPOSE[@]}" up -d --no-build || true
-  fi
-  fail "backend health check failed (rolled back to previous images)"
+# nginx의 기본 가상 호스트는 요청을 차단한다. 허용된 Host로 두 upstream의 응답을 구분한다.
+check_nginx(){
+  local out
+  out=$(timeout -k 2 10 docker exec lol-nginx wget -qO- --timeout=3 \
+        --header 'Host: kdagg.kozow.com' "http://127.0.0.1$1" 2>/dev/null) || return 1
+  [[ $out == *"$2"* ]]
+}
+
+if ! wait_for_backend; then
+  log "HEALTH CHECK FAILED → checking previous images"
+  check_ref "$prev_backend" "$BACKEND_REPO" || fail "backend health check failed (rollback unavailable: missing or invalid backend digest)"
+  check_ref "$prev_frontend" "$FRONTEND_REPO" || fail "backend health check failed (rollback unavailable: missing or invalid frontend digest)"
+
+  export BACKEND_IMAGE="$prev_backend" FRONTEND_IMAGE="$prev_frontend"
+  "${COMPOSE[@]}" up -d --no-build || fail "backend health check failed (rollback compose up failed)"
+  docker restart lol-nginx >/dev/null || fail "backend health check failed (rollback nginx restart failed)"
+  wait_for_backend || fail "backend health check failed (rollback backend health check failed)"
+  check_nginx / 'id="root"' || fail "backend health check failed (rollback nginx frontend check failed)"
+  check_nginx '/api/champion-tips?championId=1&sort=recent&size=1' '"tips":' \
+    || fail "backend health check failed (rollback nginx backend check failed)"
+  fail "backend health check failed (previous images restored and verified: health and nginx routes)"
 fi
 
 # ── 9) 보안 불변식 검증: 웹 계층(frontend)의 격리 ──
