@@ -176,6 +176,10 @@ export default function PlayerPage() {
         }
       } catch (err) {
         if (activeRefresh.current !== refresh) return;
+        if (!err.response || err.response.status >= 500) {
+          refresh.pollTimer = setTimeout(poll, REFRESH_POLL_INTERVAL_MS);
+          return;
+        }
         console.error(err);
         setError('전적 갱신 상태 조회 중 오류가 발생했습니다.');
         stopRefreshing();
