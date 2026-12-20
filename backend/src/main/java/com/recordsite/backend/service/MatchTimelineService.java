@@ -6,7 +6,6 @@ import com.recordsite.backend.entity.Participant;
 import com.recordsite.backend.repository.ParticipantRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -28,7 +27,7 @@ public class MatchTimelineService {
     private final RiotMatchClient riotMatchClient;
     private final ParticipantRepository participantRepository;
 
-    @Transactional(readOnly = true)
+    // 트랜잭션으로 감싸지 않는다. 감싸면 Riot 응답을 기다리는 내내 DB 커넥션을 붙잡는다.
     public MatchTimelineDto getTimeline(String matchId) {
         List<Participant> participants = participantRepository.findByMatchIdForParticipantList(matchId);
 
