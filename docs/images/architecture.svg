@@ -48,7 +48,7 @@
 
   <rect class="box hl" x="380" y="216" width="188" height="56" rx="8"/>
   <text class="main" x="474" y="239">갱신 워커</text>
-  <text class="sub" x="474" y="260">BRPOP · 전용 스레드 1개</text>
+  <text class="sub" x="474" y="260">BLMOVE · 전용 스레드 1개</text>
   <circle class="badge" cx="568" cy="216" r="12"/><text class="num" x="568" y="216">1</text>
 
   <rect class="box hl" x="380" y="284" width="188" height="56" rx="8"/>

@@ -7,7 +7,7 @@ import { parseServerTime } from '../utils/datetime';
 
 // 갱신 작업 진행 상황 폴링 주기(ms)
 const REFRESH_POLL_INTERVAL_MS = 2500;
-const REFRESH_POLL_TIMEOUT_MS = 120_000; // 서버의 중복 갱신 잠금 TTL에 맞춰 재시도 허용
+const REFRESH_POLL_TIMEOUT_MS = 120_000; // 화면에서 기다리는 상한. 넘어도 서버 작업은 계속되며, 다시 누르면 진행 중인 작업을 이어서 조회한다
 const NOT_FOUND_MESSAGE = '소환사를 찾을 수 없습니다. 이름과 태그를 확인하세요.';
 
 function clearPolling(refresh) {

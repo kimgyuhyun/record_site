@@ -136,7 +136,7 @@ com.recordsite.backend
 "전적 갱신"은 최근 매치 최대 20개 × (매치 상세 + 타임라인)으로 **수십 번의 Riot API 호출이 순차로** 일어나
 동기로 처리하면 10~30초간 HTTP 요청이 블로킹됩니다. 이를 다음 구조로 개선했습니다.
 
-1. `POST /api/matches/refresh` → 중복 갱신 락(`SET NX EX`) 확보 후 큐에 넣고 **즉시 `jobId` 응답**
+1. `POST /api/matches/refresh` → Lua 스크립트로 중복 확인·락·큐 등록을 한 번에 처리하고 **즉시 `jobId` 응답**
 2. 전용 워커가 `BLMOVE` 로 처리 목록에 원자적으로 이동 → 신규 매치만 증분 수집(동시 N개) → 진행률(`total`/`done`) 갱신
    - 기동 및 워커 루프 오류 후 중단된 작업을 최대 3회 처리 시작까지 복구한다.
 3. 프론트가 `GET /api/matches/refresh-jobs/{jobId}` 를 2.5초 간격 폴링 → 완료 시 재조회
