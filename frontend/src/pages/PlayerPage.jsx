@@ -8,6 +8,7 @@ import { parseServerTime } from '../utils/datetime';
 // 갱신 작업 진행 상황 폴링 주기(ms)
 const REFRESH_POLL_INTERVAL_MS = 2500;
 const REFRESH_POLL_TIMEOUT_MS = 120_000; // 서버의 중복 갱신 잠금 TTL에 맞춰 재시도 허용
+const NOT_FOUND_MESSAGE = '소환사를 찾을 수 없습니다. 이름과 태그를 확인하세요.';
 
 function clearPolling(refresh) {
   clearTimeout(refresh.pollTimer);
@@ -104,7 +105,7 @@ export default function PlayerPage() {
       console.error(err);
       setError(err.response?.status === 503
         ? '요청이 많습니다. 잠시 후 다시 시도해 주세요.'
-        : '소환사를 찾을 수 없습니다. 이름과 태그를 확인하세요.');
+        : NOT_FOUND_MESSAGE);
     } finally {
       setLoading(false);
     }
@@ -251,12 +252,13 @@ export default function PlayerPage() {
           {decodeURIComponent(slug).replace(/-([^-]+)$/, '#$1')}
         </div>
         <div style={{ color: '#6b7a8d', fontSize: 14, lineHeight: 1.9, marginBottom: 10 }}>
-          해당 이름의 소환사를 찾을 수 없습니다.<br />
-          정확한 태그명(#???)과 함께 검색해 주세요.
+          {error}
         </div>
-        <div style={{ color: '#3a4a5a', fontSize: 13 }}>
-          ( 예: hideonbush#KR1 )
-        </div>
+        {error === NOT_FOUND_MESSAGE && (
+          <div style={{ color: '#3a4a5a', fontSize: 13 }}>
+            ( 예: hideonbush#KR1 )
+          </div>
+        )}
       </div>
     </div>
   );
