@@ -32,6 +32,17 @@ public interface ParticipantRepository extends JpaRepository<Participant, Long>,
             + "and cast(puuid as binary) = cast(:oldPuuid as binary)", nativeQuery = true)
     int repointPuuid(@Param("oldPuuid") String oldPuuid, @Param("newPuuid") String newPuuid);
 
+    // 빌드 순서 두 컬럼만 바꾼다. 엔티티를 저장하면 그사이 이관된 puuid 까지 옛값으로 덮어쓴다.
+    @Modifying
+    @Query("""
+            update Participant p
+            set p.skillBuildOrder = :skillBuildOrder, p.itemBuildOrder = :itemBuildOrder
+            where p.match = :match and p.participantId = :participantId
+            """)
+    void updateBuildOrder(@Param("match") Match match, @Param("participantId") Integer participantId,
+                          @Param("skillBuildOrder") String skillBuildOrder,
+                          @Param("itemBuildOrder") String itemBuildOrder);
+
     @Query("""
             select p
             from Participant p
