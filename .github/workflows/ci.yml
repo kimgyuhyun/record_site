@@ -42,7 +42,7 @@ jobs:
           --health-cmd "mysqladmin ping -h localhost -pci"
           --health-interval 10s --health-timeout 5s --health-retries 10
       redis:
-        image: redis:7-alpine
+        image: redis:8-alpine@sha256:0bf6577d7774e592b29d093e3ac9390eb91e13d72c21e506afce736de5e0eeb0
         ports:
           - 6379:6379
         options: >-
@@ -50,6 +50,10 @@ jobs:
           --health-interval 10s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # 가짜 docker 로 deploy.sh 의 배포·롤백 분기를 돌린다. 몇 초면 끝나므로 백엔드 테스트보다 먼저 둔다.
+      - name: Test deploy script
+        run: bash scripts/test-deploy.sh
 
       - uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78 # v6.2.0
         with:
