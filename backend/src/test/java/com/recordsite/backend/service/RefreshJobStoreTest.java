@@ -21,6 +21,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
 import static com.recordsite.backend.service.RefreshJobStore.QUEUE_KEY;
+import static com.recordsite.backend.service.RefreshJobStore.PROCESSING_KEY;
 import static org.assertj.core.api.Assertions.*;
 
 @DataRedisTest(properties = "spring.data.redis.database=15")
@@ -33,7 +34,8 @@ class RefreshJobStoreTest {
     @BeforeEach
     void prepare() {
         assertThat(redis.hasKey(QUEUE_KEY)).isFalse();
-        store = new RefreshJobStore(redis, 120, 600);
+        assertThat(redis.hasKey(PROCESSING_KEY)).isFalse();
+        store = new RefreshJobStore(redis, 120, 600, 3);
     }
 
     @AfterEach
@@ -52,6 +54,12 @@ class RefreshJobStoreTest {
             }
         }
         redis.delete(lock);
+        for (String id : redis.opsForList().range(PROCESSING_KEY, 0, -1)) {
+            if (id.equals(owner) || puuid.equals(redis.opsForHash().get("job:" + id, "puuid"))) {
+                redis.opsForList().remove(PROCESSING_KEY, 1, id);
+                redis.delete("job:" + id);
+            }
+        }
     }
 
     @Test
@@ -123,7 +131,7 @@ class RefreshJobStoreTest {
 
     @Test
     void queueWaitCanOutlastCooldown() throws Exception {
-        store = new RefreshJobStore(redis, 1, 10);
+        store = new RefreshJobStore(redis, 1, 10, 3);
         var pending = store.submit(puuid);
         TimeUnit.MILLISECONDS.sleep(1200);
         assertThat(store.submit(puuid)).isEqualTo(pending);

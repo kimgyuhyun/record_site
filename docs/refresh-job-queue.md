@@ -22,12 +22,14 @@
           그 외에는 PENDING 해시와 락에 600초 TTL 설정 후 LPUSH refresh:queue
       ← { jobId, status, total, done }
 
-[2] 워커(전용 스레드 1개): BRPOP refresh:queue
-      - 소유자가 일치하는 PENDING 작업만 PROCESSING으로 전환
+[2] 워커(전용 스레드 1개): BLMOVE refresh:queue refresh:processing RIGHT LEFT
+      - 소유자가 일치하는 PENDING 작업만 PROCESSING으로 전환하고 attempts 증가
       - 최근 매치 ID 20개 조회(호출 1회)
       - DB에 이미 있는 매치는 스킵(증분 수집) → 신규 수 = total
       - 신규 매치를 동시 N개씩 수집(공유 레이트리밋 통과) → DB 저장 → done++
       - status = DONE + 120초 쿨다운 시작 (실패 시 FAILED + 락 해제)
+      - 종료 상태 기록 후 refresh:processing에서 제거
+      - 기동 및 루프 오류 후 중단된 작업 복구
 
 [3] GET /api/matches/refresh-jobs/{jobId} → { status, total, done }
       프론트가 2.5초 간격 폴링 → DONE 이면 소환사/매치 재조회
@@ -38,18 +40,26 @@
 | 키 | 타입 | 용도 | TTL |
 |---|---|---|---|
 | `refresh:lock:{puuid}` | String(jobId) | 중복 갱신 차단 + 직후 쿨다운 | 대기·처리 600s, 성공 후 120s |
-| `refresh:queue` | List | 대기 jobId (LPUSH/BRPOP) | — |
-| `job:{jobId}` | Hash | `status/total/done/puuid` | 600s |
+| `refresh:queue` | List | 대기 jobId (LPUSH/BLMOVE) | — |
+| `refresh:processing` | List | 처리 중 jobId | — |
+| `job:{jobId}` | Hash | `status/total/done/puuid/attempts` | 600s |
 
 ## 기술 선택 & 트레이드오프
 
 ### 1. 왜 작업 큐(비동기)인가
 동기 응답은 구현이 단순하지만 사용자를 수십 초 잡아둔다. 큐로 분리하면 요청은 즉시 끝나고(서버 스레드 점유 X), 무거운 수집은 워커가 자기 페이스로 처리한다. 진행률(`total/done`)을 노출해 "얼마나 남았는지" UX 도 개선된다.
 
-### 2. 왜 Redis List + BRPOP / 전용 워커 스레드인가
-- 이미 **Redis 를 캐시로 쓰고 있어** 별도 인프라(Kafka/RabbitMQ) 추가 없이 `List` 하나로 큐를 만들 수 있다.
-- 소비는 `@Scheduled` **폴링** 대신 **BRPOP(블로킹)** 을 택했다. 큐가 비면 워커가 잠들어 있다가 작업이 들어오는 즉시 깨어나므로, **idle CPU 낭비가 없고 처리 지연이 거의 0**이다. 대신 블로킹 호출이라 `SmartLifecycle` 로 **전용 스레드 1개를 직접 기동/종료**한다.
+### 2. 왜 Redis List + BLMOVE / 전용 워커 스레드인가
+- 이미 **Redis 를 캐시로 쓰고 있어** 별도 인프라(Kafka/RabbitMQ) 추가 없이 `List` 두 개로 대기·처리 목록을 관리한다.
+- 소비는 `@Scheduled` **폴링** 대신 **BLMOVE(블로킹)** 을 택했다. 큐가 비면 워커가 잠들어 있다가 작업이 들어오는 즉시 깨어나므로, **idle CPU 낭비가 없고 처리 지연이 거의 0**이다. 대신 블로킹 호출이라 `SmartLifecycle` 로 **전용 스레드 1개를 직접 기동/종료**한다.
+- 대기 목록에서 처리 목록으로 원자적으로 옮겨 서버 중단 시에도 Redis에 작업이 남도록 한다.
 - 워커가 1개라 동시성 제어(작업 클레임 락)가 필요 없다. 소수 사용자 규모에 맞춘 의도된 단순화다.
+
+#### 장애 복구
+
+- 기동 직후와 워커 루프 오류 후 처리 목록을 검사한다. 락 소유자가 일치하는 PENDING/PROCESSING 작업은 처리 시작 횟수가 3회 미만이면 PENDING으로 되돌리고 진행률을 초기화하며 두 TTL을 갱신한다. RPUSH로 다음 차례에 넣는다.
+- 3회 이상 시작했다면 FAILED로 기록하고 락을 해제한다. 만료·소유권 불일치·종료된 작업은 처리 목록에서만 제거한다.
+- 수집 중 일반 예외는 FAILED로 종료한다. 종료 요청 이후에는 작업을 처리 목록에 남겨 다음 기동에서 복구한다.
 
 ### 3. 레이트리밋터는 새로 만들지 않고 재사용
 요구안에는 "Redis 토큰버킷 레이트리밋터"가 있었지만, 이 프로젝트엔 이미 **공유 슬라이딩 윈도우 리미터**(`RiotApiRateLimiter`)와 **429 Retry-After 백오프**(`RiotApiClientInterceptor`)가 있다. 모든 Riot 호출이 이 인터셉터를 통과하므로 워커도 자동으로 throttle 된다.
@@ -80,7 +90,7 @@
 
 ## 한계 & 향후 개선
 
-- **만료와 유실** — 큐 대기 또는 진행 보고 공백이 600초에 이르면 작업과 락이 만료된다. 워커는 만료된 큐 항목을 건너뛴다. 처리 도중 만료되면 이미 시작한 수집은 계속될 수 있다. Redis 재시작·키 축출과 BRPOP 이후 워커 장애에 대한 복구는 제공하지 않는다.
+- **만료와 유실** — 큐 대기 또는 진행 보고 공백이 600초에 이르면 작업과 락이 만료된다. 워커는 만료된 큐 항목을 건너뛴다. 처리 도중 만료되면 이미 시작한 수집은 계속될 수 있다. Redis 재시작이나 키 축출로 사라진 작업은 복구되지 않는다. 서버가 600초 넘게 내려가 있어도 작업과 락이 만료된다.
 - **진행률과 커밋** — 경기별로 독립 커밋한다. 저장 실패도 진행률에 포함되므로 done은 처리 건수다.
 - **수평 확장**: 워커를 다중화하면 (1) 분산 레이트리밋(Redis 토큰버킷), (2) 작업 클레임 락이 필요하다. 현재는 단일 워커 전제다.
 - **(선택)** 진행률을 폴링 대신 SSE 로 push, 큐를 RabbitMQ 로 교체하는 분기도 가능하다 — 포트폴리오 확장 포인트.
