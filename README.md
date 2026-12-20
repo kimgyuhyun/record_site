@@ -158,6 +158,7 @@ application 한도 429는 Retry-After 동안 모든 Riot 호출에 정지를 공
 
 ### 5. Redis 캐시
 무거운 집계 · 정적 데이터 응답을 캐싱해 응답 지연과 DB 부하를 줄입니다.
+- 티어표 캐시가 빈 순간 요청이 몰려도 한 요청만 집계하고 나머지는 그 결과를 받습니다.
 - [티어표 집계 성능 측정과 재검토 기준](docs/champion-tier-list-performance.md)
 
 ---
