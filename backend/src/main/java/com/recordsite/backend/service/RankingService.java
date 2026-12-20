@@ -18,6 +18,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -29,8 +30,9 @@ import java.util.stream.Collectors;
  * 상위 티어 사다리 랭킹 — 주기적으로 League-V4 를 호출해 스냅샷을 갱신하고, 조회는 DB에서 한다.
  *
  * League-V4 는 이름(gameName#tagLine)을 주지 않으므로 account-v1 으로 해소해 비정규화 저장한다.
- * 매 갱신마다 기존 행의 이름을 캐시로 캐리오버해 신규 진입자만 재해소하므로, 호출량이 사다리 변동분으로
- * 한정된다. 모든 호출은 공유 레이트리밋을 통과해 dev-key 한도를 넘지 않는다(백그라운드로 천천히 채워짐).
+ * 매 갱신마다 기존 행의 이름을 캐시로 캐리오버해 신규 진입자와 이번 시각에 재확인할 묶음만 조회하므로,
+ * 호출량이 사다리 변동분과 전체의 1/24 로 한정된다.
+ * 모든 호출은 공유 레이트리밋을 통과해 dev-key 한도를 넘지 않는다(백그라운드로 천천히 채워짐).
  */
 @Slf4j
 @Service
@@ -39,6 +41,10 @@ public class RankingService {
 
     private static final String SOLO_QUEUE = "RANKED_SOLO_5x5";
     private static final String FLEX_QUEUE = "RANKED_FLEX_SR";
+
+    // 이미 아는 이름도 바뀔 수 있어 다시 확인한다. 한꺼번에 하면 Riot 공유 예산을 다 써서 사용자 요청이
+    // 막히므로, puuid 를 24묶음으로 나눠 매 시각 한 묶음만 확인한다(한 사람당 하루 한 번꼴).
+    private static final int NAME_RECHECK_SLOTS = 24;
 
     private final RiotLeagueClient riotLeagueClient;
     private final RiotSummonerClient riotSummonerClient;
@@ -97,7 +103,7 @@ public class RankingService {
                 .thenComparing(Comparator.comparingInt(RankedRow::leaguePoints).reversed()));
         List<RankedRow> top = rows.stream().limit(topN).toList();
 
-        // 3. 기존 이름 캐시(puuid→[name,tag]) — 신규 진입자만 account-v1 재해소
+        // 3. 기존 이름 캐시(puuid→[name,tag]) — 신규 진입자와 재확인 묶음만 account-v1 조회
         Map<String, String[]> nameCache = new HashMap<>();
         for (LadderEntry existing : ladderEntryRepository.findByQueueType(queueType)) {
             if (existing.getGameName() != null) {
@@ -106,10 +112,11 @@ public class RankingService {
         }
 
         // 4. 이름 해소하며 LadderEntry 생성
+        int recheckSlot = LocalTime.now().getHour();
         List<LadderEntry> entries = new ArrayList<>(top.size());
         int rankPosition = 1;
         for (RankedRow r : top) {
-            String[] name = resolveName(r.puuid(), nameCache);
+            String[] name = resolveName(r.puuid(), nameCache, recheckSlot);
             entries.add(LadderEntry.of(
                     queueType, r.tier(), rankPosition++, r.puuid(),
                     name == null ? null : name[0],
@@ -122,26 +129,28 @@ public class RankingService {
         log.info("랭킹 갱신 완료: queue={}, {}명", queueType, entries.size());
     }
 
-    // 캐시에 있으면 재사용, 없으면 account-v1 으로 해소. 실패 시 null(이름 미표시).
-    private String[] resolveName(String puuid, Map<String, String[]> nameCache) {
+    // 캐시에 있고 재확인 차례가 아니면 재사용, 그 외에는 account-v1 으로 해소.
+    // 실패하면 기존 이름을 유지하고, 기존 이름도 없으면 null(이름 미표시).
+    private String[] resolveName(String puuid, Map<String, String[]> nameCache, int recheckSlot) {
         if (puuid == null) {
             return null;
         }
         String[] cached = nameCache.get(puuid);
-        if (cached != null) {
+        boolean recheck = Math.floorMod(puuid.hashCode(), NAME_RECHECK_SLOTS) == recheckSlot;
+        if (cached != null && !recheck) {
             return cached;
         }
         try {
             RiotAccountResponse account = riotSummonerClient.getAccountByPuuid(puuid);
             if (account == null || account.getGameName() == null) {
-                return null;
+                return cached;
             }
             String[] resolved = {account.getGameName(), account.getTagLine()};
             nameCache.put(puuid, resolved);
             return resolved;
         } catch (Exception e) {
             log.debug("랭킹 이름 해소 실패: puuid={}", puuid);
-            return null;
+            return cached;
         }
     }
 

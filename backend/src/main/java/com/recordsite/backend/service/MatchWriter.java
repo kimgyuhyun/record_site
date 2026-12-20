@@ -63,4 +63,11 @@ public class MatchWriter {
         }
     }
 
+    @Transactional
+    public void saveBuildOrders(String matchId, Map<Integer, ParticipantBuildOrder> buildByParticipantId) {
+        Match match = matchRepository.findByMatchId(matchId);
+        buildByParticipantId.forEach((participantId, build) -> participantRepository.updateBuildOrder(
+                match, participantId, build.skillBuildOrder(), build.itemBuildOrder()));
+    }
+
 }

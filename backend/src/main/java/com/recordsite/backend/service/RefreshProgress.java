@@ -4,7 +4,7 @@ package com.recordsite.backend.service;
 // 수집 로직(MatchService)은 저장 매체(Redis 등)를 모른 채 "총 개수 확정"과 "한 건 처리됨"만 알린다.
 public interface RefreshProgress {
 
-    // 신규 매치 수가 확정된 시점에 1회 호출(진행률의 분모).
+    // 처리할 매치 수(신규 + 빌드 순서를 다시 받을 매치)가 확정된 시점에 1회 호출(진행률의 분모).
     void onTotal(int total);
 
     // 매치 한 건 처리(성공/스킵 무관)마다 호출(진행률의 분자 +1).

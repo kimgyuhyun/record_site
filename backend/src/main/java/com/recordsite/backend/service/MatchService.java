@@ -87,10 +87,14 @@ public class MatchService {
         List<String> newMatchIds = matchIdList.stream()
                 .filter(id -> !existingIds.contains(id))
                 .toList();
-        progress.onTotal(newMatchIds.size());
+        // 이미 저장됐지만 타임라인 수집에 실패해 빌드 순서가 빈 경기
+        List<String> missingBuildIds = existingIds.isEmpty()
+                ? List.of() : matchRepository.findMatchIdsWithoutBuildOrder(existingIds);
+        progress.onTotal(newMatchIds.size() + missingBuildIds.size());
 
         // db에 없는 매치를 동시에 저장(매치당 독립 트랜잭션 REQUIRES_NEW). 동시 개수는 matchCollectExecutor 풀 크기가 제한.
         int newCount = collectNewMatches(newMatchIds, puuid, progress);
+        refillMissingBuildOrders(missingBuildIds, progress);
 
         // 랭크(티어/LP) 갱신은 신규 매치 유무와 무관하게 매 갱신마다 수행한다(프로필의 현재 랭크 표시용).
         leagueService.updateAndSaveLeague(puuid);
@@ -124,5 +128,18 @@ public class MatchService {
 
         CompletableFuture.allOf(tasks).join();
         return savedCount.get();
+    }
+
+    // 빌드 순서는 부가 정보라 한 건이 실패해도 갱신을 멈추지 않는다.
+    private void refillMissingBuildOrders(List<String> matchIds, RefreshProgress progress) {
+        for (String matchId : matchIds) {
+            try {
+                matchSaveHelper.refillBuildOrders(matchId);
+            } catch (Exception e) {
+                log.warn("빌드 순서 채우기 실패, 스킵: matchId={}, error={}", matchId, e.getMessage());
+            } finally {
+                progress.onMatchDone();
+            }
+        }
     }
 }

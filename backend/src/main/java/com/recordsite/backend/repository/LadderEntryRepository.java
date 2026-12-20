@@ -12,7 +12,7 @@ public interface LadderEntryRepository extends JpaRepository<LadderEntry, Long> 
 
     Page<LadderEntry> findByQueueTypeOrderByRankPositionAsc(QueueType queueType, Pageable pageable);
 
-    // 갱신 시 이름 캐시 캐리오버(신규 진입자만 account-v1 재해소)용으로 기존 큐 전체를 읽는다.
+    // 갱신 시 이름 캐시 캐리오버(신규 진입자와 재확인 묶음만 account-v1 조회)용으로 기존 큐 전체를 읽는다.
     List<LadderEntry> findByQueueType(QueueType queueType);
 
     void deleteByQueueType(QueueType queueType);

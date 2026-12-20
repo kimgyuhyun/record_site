@@ -1175,7 +1175,7 @@ function BuildView({ row, championKeyById, runeTree }) {
   if (!hasBuild) {
     return (
       <div style={{ color: T.txtMuted, fontSize: 13, padding: '20px 16px' }}>
-        빌드 데이터가 없습니다. (타임라인 미수집 매치 — 갱신 후 새로 적재된 매치부터 표시됩니다.)
+        빌드 데이터가 없습니다. (타임라인 미수집 매치 — 최근 20경기는 전적 갱신 때 다시 수집합니다.)
       </div>
     );
   }
