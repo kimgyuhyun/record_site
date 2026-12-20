@@ -19,6 +19,11 @@ public class GlobalExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
+    @ExceptionHandler(RiotApiBusyException.class)
+    public ResponseEntity<ErrorResponse> handleRiotApiBusy(RiotApiBusyException ex) {
+        return response(HttpStatus.SERVICE_UNAVAILABLE, "RIOT_API_BUSY", "요청이 많습니다. 잠시 후 다시 시도해 주세요.");
+    }
+
     // 조회 대상 없음. 이 두 예외의 메시지는 내부 표기("summoner not found: ...")라 응답에 쓰지 않고
     // 고정 문구를 내려보낸다. 검색어가 섞인 원본은 로그로만 남긴다.
     @ExceptionHandler({SummonerNotFoundException.class, ChampionNotFoundException.class})

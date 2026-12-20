@@ -1,5 +1,6 @@
 package com.recordsite.backend.config;
 
+import com.recordsite.backend.exception.RiotApiBusyException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -11,7 +12,7 @@ import java.util.Iterator;
  * Riot 개발용 키 레이트리밋(기본 20 req/s, 100 req/2분) 보호용 슬라이딩 윈도우 리미터.
  *
  * 유저 검색 트래픽과 백그라운드 크롤러가 같은 빈을 공유하므로 전체 호출 예산을 함께 지킨다.
- * 모든 Riot API 호출은 acquire() 를 통과해야 하며, 예산이 없으면 슬롯이 빌 때까지 블록한다.
+ * 모든 Riot API 호출은 acquire(deadlineMs)를 통과하며, 필요한 대기가 마감을 넘으면 예외를 던진다.
  * wait() 로 대기해 모니터를 놓아주므로, 대기 중에도 다른 스레드가 예산을 확인할 수 있다.
  */
 @Component
@@ -34,23 +35,30 @@ public class RiotApiRateLimiter {
     }
 
     // 호출 예산이 생길 때까지 블록한 뒤 현재 호출을 기록한다.
-    public synchronized void acquire() {
+    public synchronized void acquire(long deadlineMs) {
         while (true) {
             long now = System.currentTimeMillis();
             evictOlderThan(now - TWO_MINUTES_MS);
 
-            long inLastSecond = countSince(now - ONE_SECOND_MS);
-            int inLastTwoMinutes = callTimestamps.size();
-
-            boolean secondLimited = inLastSecond >= perSecondLimit;
-            boolean twoMinuteLimited = inLastTwoMinutes >= perTwoMinuteLimit;
-            if (!secondLimited && !twoMinuteLimited) {
+            long waitMs = requiredWaitMs(now);
+            if (waitMs == 0) {
                 callTimestamps.addLast(now);
                 return;
             }
-
-            awaitFreeSlot(computeWaitMs(now, secondLimited));
+            if (now + waitMs > deadlineMs) {
+                throw new RiotApiBusyException();
+            }
+            awaitFreeSlot(waitMs);
         }
+    }
+
+    private long requiredWaitMs(long now) {
+        boolean secondLimited = countSince(now - ONE_SECOND_MS) >= perSecondLimit;
+        boolean twoMinuteLimited = callTimestamps.size() >= perTwoMinuteLimit;
+        if (!secondLimited && !twoMinuteLimited) {
+            return 0;
+        }
+        return computeWaitMs(now, secondLimited);
     }
 
     private void evictOlderThan(long cutoff) {

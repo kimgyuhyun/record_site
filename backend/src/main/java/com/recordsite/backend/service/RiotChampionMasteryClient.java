@@ -1,6 +1,7 @@
 package com.recordsite.backend.service;
 
 import com.recordsite.backend.dto.RiotChampionMasteryResponse;
+import com.recordsite.backend.exception.RiotApiBusyException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -44,6 +45,10 @@ public class RiotChampionMasteryClient {
             RiotChampionMasteryResponse[] body =
                     restTemplate.getForObject(uri, RiotChampionMasteryResponse[].class);
             return body == null ? Collections.emptyList() : List.of(body);
+        } catch (RiotApiBusyException e) {
+            // 숙련도는 비필수 위젯이므로 대기 상한을 넘으면 빈 목록으로 표시한다.
+            log.warn("Riot 챔피언 숙련도 조회 대기 상한 도달 puuid={}", puuid);
+            return Collections.emptyList();
         } catch (HttpStatusCodeException e) {
             // 숙련도는 비필수 위젯이라 Riot 에러(만료 키 403, 레이트리밋 429 등)를 500으로 흘리지 않고
             // 빈 목록으로 degrade 한다. 실제 원인 파악을 위해 업스트림 상태 코드를 남긴다.

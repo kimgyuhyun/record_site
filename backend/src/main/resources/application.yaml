@@ -120,6 +120,7 @@ riot:
     rate-limit:
       requests-per-second: 18
       requests-per-two-minutes: 95
+      user-max-wait-ms: 5000 # 사용자 Riot 호출당 리미터와 429 재시도 대기 상한
 
   # 매치망 점진 수집 크롤러(검색된 유저의 동료 puuid를 백그라운드로 따라가며 매치 누적)
   crawler:
