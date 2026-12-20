@@ -1,5 +1,6 @@
 package com.recordsite.backend.config;
 
+import com.recordsite.backend.exception.RiotApiBusyException;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
 import lombok.RequiredArgsConstructor;
@@ -8,6 +9,7 @@ import org.springframework.http.HttpRequest;
 import org.springframework.http.client.ClientHttpRequestExecution;
 import org.springframework.http.client.ClientHttpRequestInterceptor;
 import org.springframework.http.client.ClientHttpResponse;
+import org.springframework.web.context.request.RequestContextHolder;
 
 import java.io.IOException;
 
@@ -15,7 +17,9 @@ import java.io.IOException;
  * 모든 Riot API 호출에 레이트리밋을 적용하고 429(Too Many Requests)를 백오프 재시도한다.
  *
  * Riot API 호스트(*.api.riotgames.com)만 throttle 대상이며, ddragon CDN 등은 그대로 통과시킨다.
- * 429 응답은 Retry-After 헤더(초)를 존중해 대기 후 재시도하고, 한도 초과 시 응답을 그대로 돌려준다.
+ * 사용자 요청은 리미터와 429 재시도 대기에 공통 마감을 적용하며, 초과하면 예외를 던진다.
+ * application 429는 모든 Riot 호출에 Retry-After 정지를 공유한다.
+ * 백그라운드는 Retry-After 동안 대기하고 재시도를 소진하면 429 응답을 반환한다.
  */
 @Slf4j
 @RequiredArgsConstructor
@@ -28,6 +32,7 @@ public class RiotApiClientInterceptor implements ClientHttpRequestInterceptor {
 
     private final RiotApiRateLimiter rateLimiter;
     private final MeterRegistry meterRegistry;
+    private final long userMaxWaitMs;
 
     @Override
     public ClientHttpResponse intercept(HttpRequest request, byte[] body,
@@ -38,8 +43,11 @@ public class RiotApiClientInterceptor implements ClientHttpRequestInterceptor {
             return execution.execute(request, body);
         }
 
+        boolean userRequest = RequestContextHolder.getRequestAttributes() != null;
+        long deadlineMs = userRequest ? System.currentTimeMillis() + userMaxWaitMs : Long.MAX_VALUE;
+
         for (int attempt = 0; ; attempt++) {
-            rateLimiter.acquire();
+            rateLimiter.acquire(deadlineMs);
             // 실제 네트워크 호출 구간만 계측한다(레이트리밋 대기는 제외) — Riot 측 지연을 순수하게 본다.
             // outcome 라벨은 상태코드 계열(2xx/4xx/5xx/429)로 카디널리티를 묶어 시계열 폭증을 막는다.
             Timer.Sample sample = Timer.start(meterRegistry);
@@ -48,19 +56,31 @@ public class RiotApiClientInterceptor implements ClientHttpRequestInterceptor {
             sample.stop(meterRegistry.timer("riot.api.requests",
                     "method", request.getMethod().name(), "outcome", outcome(status)));
 
-            if (status == TOO_MANY_REQUESTS) {
-                // 레이트리밋이 뚫린 횟수 — 이 값이 0 에 가깝게 유지되는 것이 리미터가 제 역할을 한다는 증거다.
-                meterRegistry.counter("riot.api.rate_limited").increment();
-            }
-            if (status != TOO_MANY_REQUESTS || attempt >= MAX_RETRY_ON_429) {
+            if (status != TOO_MANY_REQUESTS) {
                 return response;
             }
+            // 레이트리밋이 뚫린 횟수 — 이 값이 0 에 가깝게 유지되는 것이 리미터가 제 역할을 한다는 증거다.
+            meterRegistry.counter("riot.api.rate_limited").increment();
 
             long retryAfterMs = parseRetryAfterMs(response);
+            boolean applicationLimited =
+                    "application".equalsIgnoreCase(response.getHeaders().getFirst("X-Rate-Limit-Type"));
+            if (applicationLimited) {
+                rateLimiter.pauseFor(retryAfterMs);
+            }
+            if (attempt >= MAX_RETRY_ON_429) {
+                if (!userRequest) {
+                    return response;
+                }
+                response.close();
+                throw new RiotApiBusyException();
+            }
             log.warn("Riot 429 수신 → {}ms 후 재시도 ({}/{}): {}",
-                    retryAfterMs, attempt + 1, MAX_RETRY_ON_429, request.getURI());
+                    retryAfterMs, attempt + 1, MAX_RETRY_ON_429, request.getURI().getPath());
             response.close();
-            backoff(retryAfterMs);
+            if (!applicationLimited) {
+                backoff(retryAfterMs, deadlineMs);
+            }
         }
     }
 
@@ -85,7 +105,10 @@ public class RiotApiClientInterceptor implements ClientHttpRequestInterceptor {
         }
     }
 
-    private void backoff(long ms) {
+    private void backoff(long ms, long deadlineMs) {
+        if (System.currentTimeMillis() + ms > deadlineMs) {
+            throw new RiotApiBusyException();
+        }
         try {
             Thread.sleep(ms);
         } catch (InterruptedException e) {

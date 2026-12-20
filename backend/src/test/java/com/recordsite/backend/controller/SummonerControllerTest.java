@@ -3,6 +3,7 @@ package com.recordsite.backend.controller;
 import com.recordsite.backend.dto.SummonerDto;
 import com.recordsite.backend.entity.Summoner;
 import com.recordsite.backend.exception.SummonerNotFoundException;
+import com.recordsite.backend.exception.RiotApiBusyException;
 import com.recordsite.backend.service.SummonerService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -65,6 +66,17 @@ class SummonerControllerTest {
                         .param("name", "null")
                         .param("tagLine", "KR1"))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void getSummonerByRiotId_busy_Test() throws Exception {
+        when(summonerService.findSummonerByRiotId("ahri", "KR1"))
+                .thenThrow(new RiotApiBusyException());
+
+        mockMvc.perform(get("/api/summoners").param("name", "ahri"))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.code").value("RIOT_API_BUSY"))
+                .andExpect(jsonPath("$.message").value("요청이 많습니다. 잠시 후 다시 시도해 주세요."));
     }
 
     @Test

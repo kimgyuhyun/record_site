@@ -102,7 +102,9 @@ export default function PlayerPage() {
       setHasMore(!(matchRes.data?.last ?? true));
     } catch (err) {
       console.error(err);
-      setError('소환사를 찾을 수 없습니다. 이름과 태그를 확인하세요.');
+      setError(err.response?.status === 503
+        ? '요청이 많습니다. 잠시 후 다시 시도해 주세요.'
+        : '소환사를 찾을 수 없습니다. 이름과 태그를 확인하세요.');
     } finally {
       setLoading(false);
     }
