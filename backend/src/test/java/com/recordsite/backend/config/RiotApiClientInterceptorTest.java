@@ -19,6 +19,7 @@ import java.time.Duration;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -127,5 +128,97 @@ class RiotApiClientInterceptorTest {
         });
         restTemplate.getInterceptors().add(new RiotApiClientInterceptor(exhaustedLimiter(), registry, 500));
         assertThrows(RiotApiBusyException.class, () -> restTemplate.getForObject(RIOT_URI, String.class));
+    }
+
+    @Test
+    void application429PausesOtherThreads() throws Exception {
+        userRequest();
+        var limiter = new RiotApiRateLimiter(18, 95);
+        var interceptor = new RiotApiClientInterceptor(limiter, registry, 500);
+        var response = rateLimited();
+        response.getHeaders().set("Retry-After", "30");
+        response.getHeaders().set("X-Rate-Limit-Type", "application");
+        when(execution.execute(any(), any())).thenReturn(response);
+        assertThrows(RiotApiBusyException.class, () -> interceptor.intercept(request, new byte[0], execution));
+        verify(execution, times(1)).execute(any(), any());
+
+        FutureTask<Void> other = new FutureTask<>(() -> {
+            assertThrows(RiotApiBusyException.class, () -> limiter.acquire(System.currentTimeMillis() + 500));
+            return null;
+        });
+        Thread thread = new Thread(other);
+        thread.start();
+        try {
+            other.get(2, TimeUnit.SECONDS);
+        } finally {
+            other.cancel(true);
+            thread.join(1000);
+        }
+    }
+
+    @Test
+    void methodServiceAndMissingType429DoNotPauseLimiter() throws Exception {
+        userRequest();
+        for (String type : new String[]{"method", "service", null}) {
+            var limiter = new RiotApiRateLimiter(18, 95);
+            var interceptor = new RiotApiClientInterceptor(limiter, registry, 500);
+            var response = rateLimited();
+            if (type != null) {
+                response.getHeaders().set("X-Rate-Limit-Type", type);
+            }
+            when(execution.execute(any(), any())).thenReturn(response);
+            assertThrows(RiotApiBusyException.class, () -> interceptor.intercept(request, new byte[0], execution));
+            assertDoesNotThrow(() -> limiter.acquire(System.currentTimeMillis()));
+        }
+    }
+
+    @Test
+    void shorterPauseCannotReduceLongerPause() {
+        var limiter = new RiotApiRateLimiter(18, 95);
+        limiter.pauseFor(30_000);
+        limiter.pauseFor(100);
+        assertThrows(RiotApiBusyException.class, () -> limiter.acquire(System.currentTimeMillis() + 500));
+    }
+
+    @Test
+    void backgroundRetriesApplication429AfterPause() throws Exception {
+        var limiter = new RiotApiRateLimiter(18, 95);
+        var interceptor = new RiotApiClientInterceptor(limiter, registry, 500);
+        var response = rateLimited();
+        response.getHeaders().set("X-Rate-Limit-Type", "Application");
+        AtomicInteger calls = new AtomicInteger();
+        long[] firstCall = new long[1];
+        when(execution.execute(any(), any())).thenAnswer(invocation -> {
+            if (calls.getAndIncrement() == 0) {
+                firstCall[0] = System.currentTimeMillis();
+                return response;
+            }
+            assertTrue(System.currentTimeMillis() - firstCall[0] >= 1000);
+            return new MockClientHttpResponse(new byte[0], HttpStatus.OK);
+        });
+        try (var result = interceptor.intercept(request, new byte[0], execution)) {
+            assertEquals(HttpStatus.OK, result.getStatusCode());
+        }
+        assertEquals(2, calls.get());
+    }
+
+    @Test
+    void finalApplication429StillPausesLimiter() throws Exception {
+        var limiter = new RiotApiRateLimiter(18, 95);
+        var interceptor = new RiotApiClientInterceptor(limiter, registry, 500);
+        AtomicInteger calls = new AtomicInteger();
+        when(execution.execute(any(), any())).thenAnswer(invocation -> {
+            var response = rateLimited();
+            if (calls.incrementAndGet() == 4) {
+                response.getHeaders().set("X-Rate-Limit-Type", "application");
+                response.getHeaders().set("Retry-After", "30");
+            }
+            return response;
+        });
+        try (var response = interceptor.intercept(request, new byte[0], execution)) {
+            assertEquals(HttpStatus.TOO_MANY_REQUESTS, response.getStatusCode());
+        }
+        assertEquals(4, calls.get());
+        assertThrows(RiotApiBusyException.class, () -> limiter.acquire(System.currentTimeMillis() + 500));
     }
 }

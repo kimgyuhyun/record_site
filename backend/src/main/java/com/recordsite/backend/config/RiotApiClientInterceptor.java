@@ -18,6 +18,7 @@ import java.io.IOException;
  *
  * Riot API 호스트(*.api.riotgames.com)만 throttle 대상이며, ddragon CDN 등은 그대로 통과시킨다.
  * 사용자 요청은 리미터와 429 재시도 대기에 공통 마감을 적용하며, 초과하면 예외를 던진다.
+ * application 429는 모든 Riot 호출에 Retry-After 정지를 공유한다.
  * 백그라운드는 Retry-After 동안 대기하고 재시도를 소진하면 429 응답을 반환한다.
  */
 @Slf4j
@@ -62,6 +63,11 @@ public class RiotApiClientInterceptor implements ClientHttpRequestInterceptor {
             meterRegistry.counter("riot.api.rate_limited").increment();
 
             long retryAfterMs = parseRetryAfterMs(response);
+            boolean applicationLimited =
+                    "application".equalsIgnoreCase(response.getHeaders().getFirst("X-Rate-Limit-Type"));
+            if (applicationLimited) {
+                rateLimiter.pauseFor(retryAfterMs);
+            }
             if (attempt >= MAX_RETRY_ON_429) {
                 if (!userRequest) {
                     return response;
@@ -72,7 +78,9 @@ public class RiotApiClientInterceptor implements ClientHttpRequestInterceptor {
             log.warn("Riot 429 수신 → {}ms 후 재시도 ({}/{}): {}",
                     retryAfterMs, attempt + 1, MAX_RETRY_ON_429, request.getURI().getPath());
             response.close();
-            backoff(retryAfterMs, deadlineMs);
+            if (!applicationLimited) {
+                backoff(retryAfterMs, deadlineMs);
+            }
         }
     }
 
