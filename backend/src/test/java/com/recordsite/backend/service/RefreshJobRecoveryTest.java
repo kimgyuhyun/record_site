@@ -8,6 +8,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.data.redis.DataRedisTest;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.Duration;
 import java.util.ArrayList;
@@ -203,9 +204,9 @@ class RefreshJobRecoveryTest {
     }
 
     private void stopWorker() throws Exception {
+        Thread thread = (Thread) ReflectionTestUtils.getField(worker, "worker");
         worker.stop();
-        await(() -> Thread.getAllStackTraces().keySet().stream()
-                .noneMatch(thread -> thread.isAlive() && thread.getName().equals("refresh-job-worker")));
+        await(() -> !thread.isAlive());
         worker = null;
     }
 
