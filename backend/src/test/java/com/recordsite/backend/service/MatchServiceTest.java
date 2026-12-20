@@ -78,6 +78,7 @@ class MatchServiceTest {
         List<String> matchIds = List.of("KR_1", "KR_2");
         when(riotMatchClient.getMatchIdsByPuuid(puuid, 0, 20)).thenReturn(matchIds);
         when(matchRepository.findExistingMatchIds(matchIds)).thenReturn(Set.of("KR_1")); // KR_1은 이미 존재
+        when(matchSaveHelper.saveMatchWithParticipants("KR_2", puuid)).thenReturn(true);
 
         int result = matchService.refreshMatchesByPuuid(puuid, RefreshProgress.NONE);
 
@@ -101,6 +102,7 @@ class MatchServiceTest {
         when(riotMatchClient.getMatchIdsByPuuid(healed, 0, 20)).thenReturn(List.of("KR_9"));
         when(matchRepository.findExistingMatchIds(List.of("KR_9"))).thenReturn(Set.of());
 
+        when(matchSaveHelper.saveMatchWithParticipants("KR_9", healed)).thenReturn(true);
         int result = matchService.refreshMatchesByPuuid(stale, RefreshProgress.NONE);
 
         assertEquals(1, result);

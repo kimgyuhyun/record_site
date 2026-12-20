@@ -88,23 +88,20 @@ public class RefreshJobWorker implements SmartLifecycle {
     }
 
     private void process(String jobId) {
-        String puuid = jobStore.puuidOf(jobId);
+        String puuid = jobStore.markProcessing(jobId);
         if (puuid == null) {
-            log.warn("잡 정보 없음(만료?), 스킵: jobId={}", jobId);
+            log.warn("만료 또는 소유권이 없는 대기 작업, 스킵: jobId={}", jobId);
             return;
         }
 
-        jobStore.markProcessing(jobId);
         try {
             matchService.refreshMatchesByPuuid(puuid, new RefreshProgress() {
                 @Override public void onTotal(int total) { jobStore.setTotal(jobId, total); }
                 @Override public void onMatchDone() { jobStore.incrementDone(jobId); }
             });
             jobStore.markDone(jobId);
-            // 성공 시 락은 일부러 남겨 둔다 → TTL(쿨다운) 동안 연타 갱신을 막는다.
         } catch (Exception e) {
             jobStore.markFailed(jobId);
-            jobStore.releaseLock(puuid, jobId); // 실패는 즉시 재시도 가능하도록 락 해제
             log.warn("전적 갱신 실패: jobId={}, error={}", jobId, e.getMessage());
         }
     }

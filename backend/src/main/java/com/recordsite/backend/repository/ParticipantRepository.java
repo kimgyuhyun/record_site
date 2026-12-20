@@ -2,6 +2,9 @@ package com.recordsite.backend.repository;
 
 import com.recordsite.backend.entity.Match;
 import com.recordsite.backend.entity.Participant;
+import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -13,9 +16,20 @@ import java.util.List;
 @Repository
 public interface ParticipantRepository extends JpaRepository<Participant, Long>, ParticipantRepositoryCustom {
 
+    @EntityGraph(attributePaths = "match")
+    Participant findFirstByPuuidOrderByMatch_GameCreationDescIdDesc(String puuid);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select p from Participant p join fetch p.match where p.id = :id")
+    Participant lockEvidence(@Param("id") Long id);
+
+    boolean existsByPuuid(String puuid);
+
     // 계정 puuid 변경 시, 그 계정이 참가한 모든 경기 기록을 새 puuid 로 이관한다(자가치유).
-    @Modifying
-    @Query("update Participant p set p.puuid = :newPuuid where p.puuid = :oldPuuid")
+    @Modifying(clearAutomatically = true)
+    // MySQL 기본 정렬 규칙에서 대소문자만 다른 PUUID가 함께 바뀌지 않도록 한다.
+    @Query(value = "update participant set puuid = :newPuuid where puuid = :oldPuuid "
+            + "and cast(puuid as binary) = cast(:oldPuuid as binary)", nativeQuery = true)
     int repointPuuid(@Param("oldPuuid") String oldPuuid, @Param("newPuuid") String newPuuid);
 
     @Query("""
