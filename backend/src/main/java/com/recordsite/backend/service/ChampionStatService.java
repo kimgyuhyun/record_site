@@ -43,8 +43,9 @@ public class ChampionStatService {
 
     // 전역 챔피언 티어 리스트. 자체 수집한 매치 DB를 챔피언 단위로 집계해 승률/픽률/티어를 만든다.
     // 전체 participant 를 스캔하는 무거운 집계라 큐 단위로 10분 캐싱한다.
+    // 캐시가 빈 순간 동시에 들어온 요청은 한 번만 집계한다(sync, SingleFlightRedisCache).
     @Cacheable(value = CacheConfig.CHAMPION_TIER_LIST,
-            key = "#queueType == null ? 'ALL' : #queueType")
+            key = "#queueType == null ? 'ALL' : #queueType", sync = true)
     @Transactional(readOnly = true)
     public List<ChampionTierRowDto> getChampionTierList(QueueType queueType) {
         Integer queueId = queueType == null ? null : queueType.queueId();

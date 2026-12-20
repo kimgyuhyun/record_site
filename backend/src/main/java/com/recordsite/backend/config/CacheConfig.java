@@ -10,8 +10,10 @@ import org.springframework.cache.annotation.EnableCaching;
 import org.springframework.cache.interceptor.CacheErrorHandler;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.data.redis.cache.RedisCache;
 import org.springframework.data.redis.cache.RedisCacheConfiguration;
 import org.springframework.data.redis.cache.RedisCacheManager;
+import org.springframework.data.redis.cache.RedisCacheWriter;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.data.redis.serializer.GenericJackson2JsonRedisSerializer;
 import org.springframework.data.redis.serializer.RedisSerializationContext;
@@ -62,10 +64,13 @@ public class CacheConfig implements CachingConfigurer {
                 CHAMPION_TIER_LIST, base.entryTtl(TIER_LIST_TTL),
                 PLAYED_CHAMPIONS, base.entryTtl(PLAYED_TTL));
 
-        return RedisCacheManager.builder(connectionFactory)
-                .cacheDefaults(base.entryTtl(TIER_LIST_TTL))
-                .withInitialCacheConfigurations(perCache)
-                .build();
+        return new RedisCacheManager(RedisCacheWriter.nonLockingRedisCacheWriter(connectionFactory),
+                base.entryTtl(TIER_LIST_TTL), perCache) {
+            @Override
+            protected RedisCache createRedisCache(String name, RedisCacheConfiguration cacheConfiguration) {
+                return new SingleFlightRedisCache(name, getCacheWriter(), cacheConfiguration);
+            }
+        };
     }
 
     // 캐시 값 직렬화기. 기본 GenericJackson2JsonRedisSerializer(타입정보 As.PROPERTY)는 List 를 루트로 저장할 때
