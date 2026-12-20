@@ -1,0 +1,15 @@
+SET @stats = 'SELECT p.champion_id, p.champion_name, p.team_position, COUNT(p.id) games, SUM(CASE WHEN p.win = 1 THEN 1 ELSE 0 END) wins FROM participant p JOIN matches m ON m.id = p.match_id WHERE p.team_position IS NOT NULL AND p.team_position <> ''''';
+SET @stats_group = ' GROUP BY p.champion_id, p.champion_name, p.team_position';
+SET @stats_all = CONCAT(@stats, @stats_group);
+SET @stats_solo = CONCAT(@stats, ' AND m.queue_id = 420', @stats_group);
+SET @ban = 'SELECT b.champion_id, COUNT(b.id) games, 0 wins FROM match_ban b JOIN matches m ON m.id = b.match_id';
+SET @ban_all = CONCAT(@ban, ' GROUP BY b.champion_id');
+SET @ban_solo = CONCAT(@ban, ' WHERE m.queue_id = 420 GROUP BY b.champion_id');
+CALL perf_measure('stats_all', @stats_all);
+CALL perf_measure('stats_solo', @stats_solo);
+CALL perf_measure('ban_all', @ban_all);
+CALL perf_measure('ban_solo', @ban_solo);
+SET @x = CONCAT('EXPLAIN ', @stats_all);
+PREPARE e FROM @x; EXECUTE e; DEALLOCATE PREPARE e;
+SET @x = CONCAT('EXPLAIN ', @stats_solo);
+PREPARE e FROM @x; EXECUTE e; DEALLOCATE PREPARE e;
