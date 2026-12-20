@@ -2,10 +2,12 @@ package com.recordsite.backend.service;
 
 import com.recordsite.backend.dto.RefreshJobDto;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.redis.connection.RedisListCommands.Direction;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.stereotype.Service;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -15,8 +17,9 @@ import java.util.UUID;
  *
  * 키 구성:
  *  - refresh:lock:{puuid}  진행 중(및 직후 쿨다운) 표시. 값은 jobId. EX 로 중복 갱신 차단 + 워커 사망 시 자동 해제.
- *  - refresh:queue         대기 jobId 리스트. LPUSH 로 넣고 워커가 BRPOP 으로 꺼낸다.
- *  - job:{jobId}           status/total/done/puuid 해시. TTL 로 폴링 종료 후 자연 소멸.
+ *  - refresh:queue         대기 jobId 리스트. LPUSH 로 넣고 BLMOVE 로 처리 목록에 옮긴다.
+ *  - refresh:processing    처리 중 jobId 리스트. 종료 상태 기록 후 삭제하며 중단 시 복구한다.
+ *  - job:{jobId}           status/total/done/puuid/attempts 해시. TTL 로 자연 소멸.
  *
  * Riot 호출·DB 저장은 하지 않는다(수집은 MatchService 담당). 여기는 "작업의 상태"만 다룬다.
  */
@@ -24,6 +27,7 @@ import java.util.UUID;
 public class RefreshJobStore {
 
     public static final String QUEUE_KEY = "refresh:queue";
+    public static final String PROCESSING_KEY = "refresh:processing";
 
     private static final String STATUS_PENDING = "PENDING";
     // Redis Lua는 중간 오류를 롤백하지 않는다. 쓰기 전에 키 타입·충돌을 확인하고 TTL은 생성자에서 검증한다.
@@ -64,6 +68,7 @@ public class RefreshJobStore {
             local action = ARGV[2]
             if action == 'PROCESSING' then
                 if job[2] ~= 'PENDING' then return nil end
+                redis.call('HINCRBY', key, 'attempts', 1)
             elseif job[2] ~= 'PROCESSING' then
                 return nil
             end
@@ -86,20 +91,63 @@ public class RefreshJobStore {
             return job[1]
             """, String.class);
 
+    private static final DefaultRedisScript<Long> RECOVER = new DefaultRedisScript<>("""
+            local requeued = 0
+            for _, id in ipairs(redis.call('LRANGE', KEYS[1], 0, -1)) do
+                local key = 'job:' .. id
+                local job = redis.call('HMGET', key, 'puuid', 'status', 'attempts')
+                local active = job[1] and (job[2] == 'PENDING' or job[2] == 'PROCESSING')
+                local lock = 'refresh:lock:' .. (job[1] or '')
+                if active and redis.call('GET', lock) == id then
+                    if tonumber(job[3] or 0) < tonumber(ARGV[2]) then
+                        redis.call('HSET', key, 'status', 'PENDING', 'total', 0, 'done', 0)
+                        redis.call('EXPIRE', key, ARGV[1])
+                        redis.call('EXPIRE', lock, ARGV[1])
+                        redis.call('RPUSH', KEYS[2], id)
+                        requeued = requeued + 1
+                    else
+                        redis.call('HSET', key, 'status', 'FAILED')
+                        redis.call('EXPIRE', key, ARGV[1])
+                        redis.call('DEL', lock)
+                    end
+                end
+            end
+            redis.call('DEL', KEYS[1])
+            return requeued
+            """, Long.class);
+
     private final StringRedisTemplate redis;
     private final String cooldown;
     private final String jobTtl;
+    private final String maxAttempts;
 
     public RefreshJobStore(
             StringRedisTemplate redis,
             @Value("${riot.refresh.lock-ttl-seconds:120}") int cooldownSeconds,
-            @Value("${riot.refresh.job-ttl-seconds:600}") int jobTtlSeconds) {
+            @Value("${riot.refresh.job-ttl-seconds:600}") int jobTtlSeconds,
+            @Value("${riot.refresh.max-attempts:3}") int maxAttempts) {
         if (cooldownSeconds <= 0 || jobTtlSeconds < cooldownSeconds) {
             throw new IllegalArgumentException("작업 TTL은 양수인 쿨다운 이상이어야 합니다");
+        }
+        if (maxAttempts <= 0) {
+            throw new IllegalArgumentException("최대 처리 시도 횟수는 양수여야 합니다");
         }
         this.redis = redis;
         this.cooldown = String.valueOf(cooldownSeconds);
         this.jobTtl = String.valueOf(jobTtlSeconds);
+        this.maxAttempts = String.valueOf(maxAttempts);
+    }
+
+    public String claim(Duration timeout) {
+        return redis.opsForList().move(QUEUE_KEY, Direction.RIGHT, PROCESSING_KEY, Direction.LEFT, timeout);
+    }
+
+    public void release(String jobId) {
+        redis.opsForList().remove(PROCESSING_KEY, 1, jobId);
+    }
+
+    public long recover() {
+        return redis.execute(RECOVER, List.of(PROCESSING_KEY, QUEUE_KEY), jobTtl, maxAttempts);
     }
 
     // 갱신 요청 접수: 락 선점에 성공하면 새 잡을 만들어 큐에 넣고, 이미 진행 중(쿨다운 포함)이면 그 잡 상태를 그대로 돌려준다.
