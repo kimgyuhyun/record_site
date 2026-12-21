@@ -43,9 +43,11 @@ class SummonerWriter {
         }
     }
 
+    // leagueEntries 는 정상 응답이어야 한다. 목록에 없는 큐는 언랭이므로 옛 랭크를 비운다.
     @Transactional
     public void updateRank(String puuid, List<RiotLeagueEntryResponse> leagueEntries) {
         Summoner summoner = summonerRepository.findBypuuid(puuid);
+        summoner.clearRanks();
 
         for (RiotLeagueEntryResponse entry : leagueEntries) {
             if (entry.getQueueType().equals("RANKED_SOLO_5x5")) {

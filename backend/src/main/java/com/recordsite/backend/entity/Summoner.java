@@ -98,6 +98,19 @@ public class Summoner {
         this.flexLosses = losses;
     }
 
+    public void clearRanks() {
+        this.soloTier = null;
+        this.soloRank = null;
+        this.soloLp = null;
+        this.soloWins = null;
+        this.soloLosses = null;
+        this.flexTier = null;
+        this.flexRank = null;
+        this.flexLp = null;
+        this.flexWins = null;
+        this.flexLosses = null;
+    }
+
     public void stampRankUpdateAt() {
         this.rankUpdatedAt = LocalDateTime.now();
     }
