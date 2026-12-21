@@ -5,6 +5,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.autoconfigure.data.redis.DataRedisTest;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -27,6 +28,7 @@ import static org.mockito.Mockito.*;
 @DataRedisTest(properties = "spring.data.redis.database=15")
 class RefreshJobRecoveryTest {
     @Autowired StringRedisTemplate redis;
+    @Value("${riot.refresh.block-timeout-seconds}") long blockTimeoutSeconds;
     RefreshJobStore store;
     MatchService matchService;
     RefreshJobWorker worker;
@@ -180,6 +182,17 @@ class RefreshJobRecoveryTest {
         startWorker(store);
         awaitTerminal(id, "DONE");
         verify(matchService, times(2)).refreshMatchesByPuuid(eq(puuid), any());
+    }
+
+    // BLMOVE 대기가 명령 타임아웃보다 길면 빈 큐에서도 예외가 나고, 워커는 매번 복구부터 다시 한다.
+    @Test
+    void emptyQueueDoesNotFailWithConfiguredTimeouts() throws Exception {
+        RefreshJobStore spyStore = spy(store);
+        worker = new RefreshJobWorker(spyStore, matchService, true, blockTimeoutSeconds);
+        worker.start();
+        TimeUnit.SECONDS.sleep(5);
+        verify(spyStore, atLeast(3)).claim(Duration.ofSeconds(blockTimeoutSeconds));
+        verify(spyStore, times(1)).recover();
     }
 
     private String newPuuid() {
