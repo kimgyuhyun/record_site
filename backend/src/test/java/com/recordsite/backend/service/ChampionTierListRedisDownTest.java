@@ -14,6 +14,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -38,5 +39,11 @@ class ChampionTierListRedisDownTest {
         assertThat(service.getChampionTierList(null)).hasSize(1);
 
         verify(participantRepository, times(2)).aggregateChampionStatsByPosition(null);
+    }
+
+    @Test
+    @DisplayName("Redis 에 연결할 수 없어도 통계 캐시 삭제는 예외를 던지지 않는다")
+    void evictionFailureIsIgnored() {
+        assertThatCode(() -> service.evictPlayedChampions("puuid-1")).doesNotThrowAnyException();
     }
 }

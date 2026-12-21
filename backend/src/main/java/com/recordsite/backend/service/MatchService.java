@@ -32,6 +32,7 @@ public class MatchService {
     private final RiotMatchClient riotMatchClient;
     private final LeagueService leagueService;
     private final SummonerService summonerService;
+    private final ChampionStatService championStatService;
     private final SummonerCrawlService summonerCrawlService;
     private final StalePuuidHealer stalePuuidHealer;
     private final Executor matchCollectExecutor;
@@ -95,8 +96,15 @@ public class MatchService {
         progress.onTotal(newMatchIds.size() + missingBuildIds.size());
 
         // db에 없는 매치를 동시에 저장(매치당 독립 트랜잭션 REQUIRES_NEW). 동시 개수는 matchCollectExecutor 풀 크기가 제한.
-        int newCount = collectNewMatches(newMatchIds, puuid, progress);
-        refillMissingBuildOrders(missingBuildIds, progress);
+        int newCount;
+        try {
+            newCount = collectNewMatches(newMatchIds, puuid, progress);
+            refillMissingBuildOrders(missingBuildIds, progress);
+        } finally {
+            // 진행률 기록이 실패해 수집이 예외로 끝나도 저장된 매치는 남는다. 중단 뒤 복구된 작업은 신규 매치가
+            // 없어도 앞선 시도가 저장한 매치가 있으므로, 신규 수와 무관하게 지운다.
+            championStatService.evictPlayedChampions(puuid);
+        }
 
         // 랭크(티어/LP) 갱신은 신규 매치 유무와 무관하게 매 갱신마다 수행한다(프로필의 현재 랭크 표시용).
         leagueService.updateAndSaveLeague(puuid);
