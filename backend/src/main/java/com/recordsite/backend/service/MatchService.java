@@ -20,7 +20,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 // 클래스 레벨 @Transactional 을 두지 않는다 — 갱신 경로(refreshMatchesByPuuid)는 Riot API 왕복과
 // 수집 팬아웃 대기를 포함하므로, 트랜잭션으로 감싸면 그 시간 내내 DB 커넥션을 하나 붙잡는다.
 // 동시 갱신이 몇 건만 겹쳐도 풀이 말라 갱신과 무관한 조회까지 함께 멈춘다.
-// 쓰기 경계는 각자 갖고 있다: 매치 저장·puuid 치유는 REQUIRES_NEW, 조회는 아래 readOnly 메서드.
+// 쓰기 경계는 각자 갖고 있다: 매치 저장·puuid 치유는 REQUIRES_NEW, 소환사 행은 SummonerWriter, 조회는 아래 readOnly 메서드.
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -31,6 +31,7 @@ public class MatchService {
     private final MatchSaveHelper matchSaveHelper;
     private final RiotMatchClient riotMatchClient;
     private final LeagueService leagueService;
+    private final SummonerService summonerService;
     private final SummonerCrawlService summonerCrawlService;
     private final StalePuuidHealer stalePuuidHealer;
     private final Executor matchCollectExecutor;
@@ -76,6 +77,7 @@ public class MatchService {
             puuid = healedPuuid;
             matchIdList = riotMatchClient.getMatchIdsByPuuid(puuid, 0, 20);
         }
+        refreshProfile(puuid);
         if (matchIdList.isEmpty()) {
             progress.onTotal(0);
             return 0;
@@ -105,6 +107,15 @@ public class MatchService {
         }
 
         return newCount;
+    }
+
+    // 아이콘·레벨은 부가 정보라 조회나 저장이 실패해도 갱신을 멈추지 않는다. 다음 갱신에서 다시 받는다.
+    private void refreshProfile(String puuid) {
+        try {
+            summonerService.refreshProfile(puuid);
+        } catch (Exception e) {
+            log.warn("소환사 프로필 갱신 실패, 스킵: error={}", e.getMessage());
+        }
     }
 
     // 신규 매치들을 matchCollectExecutor 풀에서 동시에 수집한다. 매치당 호출은 REQUIRES_NEW 라 서로 독립이고,

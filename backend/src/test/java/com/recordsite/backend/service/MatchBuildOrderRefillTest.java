@@ -31,6 +31,7 @@ class MatchBuildOrderRefillTest {
     @Autowired MatchRepository matches;
     @Autowired ParticipantRepository participants;
     @MockitoBean RiotMatchClient riot;
+    @MockitoBean RiotSummonerClient riotSummoner;
     @MockitoBean LeagueService league;
 
     final String id = "KR_" + UUID.randomUUID();

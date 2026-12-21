@@ -25,6 +25,7 @@
 [2] 워커(전용 스레드 1개): BLMOVE refresh:queue refresh:processing RIGHT LEFT
       - 소유자가 일치하는 PENDING 작업만 PROCESSING으로 전환하고 attempts 증가
       - 최근 매치 ID 20개 조회(호출 1회)
+      - 소환사 아이콘·레벨 갱신(호출 1회, 실패해도 계속 진행)
       - DB에 이미 있는 매치는 스킵(증분 수집) → 신규 수 + 빌드 순서가 빈 매치 수 = total
       - 신규 매치를 동시 N개씩 수집(공유 레이트리밋 통과) → DB 저장 → done++
       - 빌드 순서가 빈 매치는 타임라인만 다시 받아 채움 → done++

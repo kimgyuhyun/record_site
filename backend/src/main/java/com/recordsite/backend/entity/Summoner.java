@@ -3,12 +3,14 @@ package com.recordsite.backend.entity;
 import com.recordsite.backend.dto.RiotSummonerResponse;
 import jakarta.persistence.*;
 import lombok.*;
+import org.hibernate.annotations.DynamicUpdate;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
 @Entity
+@DynamicUpdate // 검색·프로필·랭크 갱신과 puuid 이관이 같은 행을 쓴다. 바꾸지 않은 컬럼은 덮어쓰지 않는다.
 @Table(name = "summoner")
 @Getter
 @Setter
@@ -70,6 +72,12 @@ public class Summoner {
                 .level(res.getSummonerLevel())
                 .revisionDate(res.getRevisionDate())
                 .build();
+    }
+
+    public void updateProfile(RiotSummonerResponse res) {
+        this.profileIconId = res.getProfileIconId();
+        this.level = res.getSummonerLevel();
+        this.revisionDate = res.getRevisionDate();
     }
 
     public void updateSoloRank(String tier, String rank,
