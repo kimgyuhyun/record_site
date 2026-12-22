@@ -2,6 +2,7 @@ package com.recordsite.backend.controller;
 
 import com.recordsite.backend.dto.MatchSummaryDto;
 import com.recordsite.backend.dto.RefreshJobDto;
+import com.recordsite.backend.exception.RefreshQueueUnavailableException;
 import com.recordsite.backend.service.MatchService;
 import com.recordsite.backend.service.MatchTimelineService;
 import com.recordsite.backend.service.RefreshJobStore;
@@ -9,6 +10,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.dao.QueryTimeoutException;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -67,6 +69,24 @@ class MatchControllerTest {
                 .andExpect(jsonPath("$.status").value("PENDING"))
                 .andExpect(jsonPath("$.total").value(0))
                 .andExpect(jsonPath("$.done").value(0));
+    }
+
+    @Test
+    @DisplayName("갱신 큐에 접근할 수 없으면 갱신 요청과 상태 조회는 503과 사용자용 문구를 반환한다")
+    void refreshQueueUnavailable() throws Exception {
+        RefreshQueueUnavailableException unavailable =
+                new RefreshQueueUnavailableException(new QueryTimeoutException("Redis command timed out"));
+        when(refreshJobStore.submit("puuid-1")).thenThrow(unavailable);
+        when(refreshJobStore.find("job-1")).thenThrow(unavailable);
+
+        for (var request : List.of(
+                post("/api/matches/refresh").param("puuid", "puuid-1"),
+                get("/api/matches/refresh-jobs/{jobId}", "job-1"))) {
+            mockMvc.perform(request)
+                    .andExpect(status().isServiceUnavailable())
+                    .andExpect(jsonPath("$.code").value("REFRESH_UNAVAILABLE"))
+                    .andExpect(jsonPath("$.message").value("지금은 전적을 갱신할 수 없습니다. 잠시 후 다시 시도해 주세요."));
+        }
     }
 
     @Test

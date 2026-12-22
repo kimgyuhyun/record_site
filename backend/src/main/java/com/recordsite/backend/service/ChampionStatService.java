@@ -9,7 +9,9 @@ import com.recordsite.backend.entity.QueueType;
 import com.recordsite.backend.repository.MatchBanRepository;
 import com.recordsite.backend.repository.ParticipantRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
+import org.springframework.cache.annotation.Caching;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -39,6 +41,15 @@ public class ChampionStatService {
         return participantRepository.aggregatePlayedChampions(puuid, queueId).stream()
                 .map(PlayedChampionStatDto::from)
                 .toList();
+    }
+
+    // 전적 갱신으로 매치가 저장된 뒤 호출한다. 키는 getPlayedChampions 의 큐별 키와 맞춰야 한다.
+    // 삭제가 실패해도 CacheConfig 의 errorHandler 가 로그만 남기므로 갱신은 계속되고, 옛 값은 TTL 로 사라진다.
+    @Caching(evict = {
+            @CacheEvict(value = CacheConfig.PLAYED_CHAMPIONS, key = "#puuid + ':ALL'"),
+            @CacheEvict(value = CacheConfig.PLAYED_CHAMPIONS, key = "#puuid + ':SOLO'"),
+            @CacheEvict(value = CacheConfig.PLAYED_CHAMPIONS, key = "#puuid + ':FLEX'")})
+    public void evictPlayedChampions(String puuid) {
     }
 
     // 전역 챔피언 티어 리스트. 자체 수집한 매치 DB를 챔피언 단위로 집계해 승률/픽률/티어를 만든다.

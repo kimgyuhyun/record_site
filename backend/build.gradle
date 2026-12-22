@@ -17,11 +17,12 @@ description = 'LoL Record Site Backend'
 // spring-boot-dependencies 가 이 ext 속성을 읽어 BOM 값을 대체한다.
 //
 // 41293/43512/43515 는 10.1.55 에서, 65182/65905/68525 는 10.1.58 에서 고쳐졌다.
-// 10.1.58 은 Maven Central 에 올라오지 않았고 10.1.59·10.1.60 이 올라와서(2026-09-30 확인) 10.1.60 을 쓴다.
+// 10.1.58 은 Maven Central 에 올라오지 않았고 10.1.59·10.1.60 이 올라와서(2026-09-30 확인) 10.1.60 으로 올렸다.
 // 그동안 .trivyignore.yaml 에 두었던 세 건의 예외는 이 버전으로 지웠다.
+// CVE-2026-118028(RewriteValve 가 리다이렉트 뒤에도 처리를 계속함)은 10.1.62 에서 고쳐져 10.1.62 를 쓴다.
 // 이 값은 Dependabot 이 올려주지 않는다. 톰캣 취약점 알림은 Dependabot alerts 에서 본다.
 // 부트를 올릴 때 이 줄이 BOM 기본값보다 낮아지지 않는지도 확인할 것.
-ext['tomcat.version'] = '10.1.60'
+ext['tomcat.version'] = '10.1.62'
 
 // netty 도 같은 이유로 따로 올린다. Spring Boot 3.5.11 이 끌고 오는 4.1.131 에 CVE-2026-75595
 // (CRITICAL) 이 있다. netty 는 spring-boot-starter-data-redis 가 쓰는 Lettuce 를 통해 들어온다.

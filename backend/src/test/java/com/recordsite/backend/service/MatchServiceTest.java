@@ -16,9 +16,11 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.ResourceAccessException;
 
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.CompletionException;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -31,6 +33,8 @@ class MatchServiceTest {
     @Mock MatchSaveHelper matchSaveHelper;
     @Mock RiotMatchClient riotMatchClient;
     @Mock LeagueService leagueService;
+    @Mock SummonerService summonerService;
+    @Mock ChampionStatService championStatService;
     @Mock SummonerCrawlService summonerCrawlService;
     @Mock StalePuuidHealer stalePuuidHealer;
 
@@ -41,7 +45,7 @@ class MatchServiceTest {
     void setUp() {
         matchService = new MatchService(
                 matchRepository, participantService, matchSaveHelper, riotMatchClient,
-                leagueService, summonerCrawlService, stalePuuidHealer, Runnable::run);
+                leagueService, summonerService, championStatService, summonerCrawlService, stalePuuidHealer, Runnable::run);
     }
 
     @Test
@@ -109,6 +113,40 @@ class MatchServiceTest {
         verify(stalePuuidHealer).heal(stale);
         verify(matchSaveHelper).saveMatchWithParticipants("KR_9", healed); // 새 puuid로 수집
         verify(leagueService).updateAndSaveLeague(healed);                 // 랭크도 새 puuid로 갱신
+        verify(summonerService).refreshProfile(healed);
+        verify(championStatService).evictPlayedChampions(healed);
+        verify(championStatService, never()).evictPlayedChampions(stale);
+    }
+
+    @Test
+    @DisplayName("진행률 기록이 실패해 수집이 예외로 끝나도 저장된 매치의 통계 캐시를 지운다")
+    void refresh_progressFailure_evictsStats() {
+        String puuid = "puuid-1";
+        when(riotMatchClient.getMatchIdsByPuuid(puuid, 0, 20)).thenReturn(List.of("KR_1"));
+        when(matchRepository.findExistingMatchIds(List.of("KR_1"))).thenReturn(Set.of());
+        when(matchSaveHelper.saveMatchWithParticipants("KR_1", puuid)).thenReturn(true);
+        RefreshProgress broken = new RefreshProgress() {
+            @Override public void onTotal(int total) { }
+            @Override public void onMatchDone() { throw new IllegalStateException("redis"); }
+        };
+
+        assertThrows(CompletionException.class, () -> matchService.refreshMatchesByPuuid(puuid, broken));
+
+        verify(championStatService).evictPlayedChampions(puuid);
+    }
+
+    @Test
+    @DisplayName("프로필 갱신이 실패해도 매치 저장과 랭크 갱신은 계속한다")
+    void refresh_profileFailure_doesNotFailRefresh() {
+        String puuid = "puuid-1";
+        when(riotMatchClient.getMatchIdsByPuuid(puuid, 0, 20)).thenReturn(List.of("KR_1"));
+        when(matchRepository.findExistingMatchIds(List.of("KR_1"))).thenReturn(Set.of());
+        when(matchSaveHelper.saveMatchWithParticipants("KR_1", puuid)).thenReturn(true);
+        doThrow(new ResourceAccessException("timeout")).when(summonerService).refreshProfile(puuid);
+
+        assertEquals(1, matchService.refreshMatchesByPuuid(puuid, RefreshProgress.NONE));
+
+        verify(leagueService).updateAndSaveLeague(puuid);
     }
 
     @Test

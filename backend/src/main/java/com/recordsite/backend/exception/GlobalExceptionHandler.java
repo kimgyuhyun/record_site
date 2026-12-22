@@ -24,6 +24,13 @@ public class GlobalExceptionHandler {
         return response(HttpStatus.SERVICE_UNAVAILABLE, "RIOT_API_BUSY", "요청이 많습니다. 잠시 후 다시 시도해 주세요.");
     }
 
+    @ExceptionHandler(RefreshQueueUnavailableException.class)
+    public ResponseEntity<ErrorResponse> handleRefreshQueueUnavailable(RefreshQueueUnavailableException ex) {
+        log.warn("전적 갱신 큐 접근 실패: {}", String.valueOf(ex.getCause()));
+        return response(HttpStatus.SERVICE_UNAVAILABLE, "REFRESH_UNAVAILABLE",
+                "지금은 전적을 갱신할 수 없습니다. 잠시 후 다시 시도해 주세요.");
+    }
+
     // 조회 대상 없음. 이 두 예외의 메시지는 내부 표기("summoner not found: ...")라 응답에 쓰지 않고
     // 고정 문구를 내려보낸다. 검색어가 섞인 원본은 로그로만 남긴다.
     @ExceptionHandler({SummonerNotFoundException.class, ChampionNotFoundException.class})

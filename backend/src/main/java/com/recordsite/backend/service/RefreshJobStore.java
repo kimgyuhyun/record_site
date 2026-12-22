@@ -1,7 +1,10 @@
 package com.recordsite.backend.service;
 
 import com.recordsite.backend.dto.RefreshJobDto;
+import com.recordsite.backend.exception.RefreshQueueUnavailableException;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.QueryTimeoutException;
+import org.springframework.data.redis.RedisConnectionFailureException;
 import org.springframework.data.redis.connection.RedisListCommands.Direction;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
@@ -11,6 +14,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Supplier;
 
 /**
  * 전적 갱신 작업의 큐·중복 락·진행 상태를 Redis 로 관리한다.
@@ -153,14 +157,14 @@ public class RefreshJobStore {
     // 갱신 요청 접수: 락 선점에 성공하면 새 잡을 만들어 큐에 넣고, 이미 진행 중(쿨다운 포함)이면 그 잡 상태를 그대로 돌려준다.
     public RefreshJobDto submit(String puuid) {
         String jobId = UUID.randomUUID().toString();
-        List<?> result = redis.execute(SUBMIT, List.of(lockKey(puuid), jobKey(jobId), QUEUE_KEY),
-                puuid, jobId, jobTtl);
+        List<?> result = orUnavailable(() -> redis.execute(SUBMIT,
+                List.of(lockKey(puuid), jobKey(jobId), QUEUE_KEY), puuid, jobId, jobTtl));
         return new RefreshJobDto(result.get(0).toString(), result.get(1).toString(),
                 parseInt(result.get(2)), parseInt(result.get(3)));
     }
 
     public RefreshJobDto find(String jobId) {
-        Map<Object, Object> hash = redis.opsForHash().entries(jobKey(jobId));
+        Map<Object, Object> hash = orUnavailable(() -> redis.opsForHash().entries(jobKey(jobId)));
         if (hash.isEmpty()) {
             return null;
         }
@@ -194,6 +198,16 @@ public class RefreshJobStore {
 
     private String update(String jobId, String action) {
         return redis.execute(UPDATE, List.of(jobKey(jobId)), jobId, action, jobTtl, cooldown);
+    }
+
+    // 사용자 요청에서 Redis 연결 실패와 무응답만 구분한다. 스크립트 오류 같은 결함은 그대로 올린다.
+    // 응답을 못 받은 접수는 Redis 에서 처리됐을 수 있지만, 다시 요청하면 락이 같은 작업을 돌려준다.
+    private <T> T orUnavailable(Supplier<T> command) {
+        try {
+            return command.get();
+        } catch (RedisConnectionFailureException | QueryTimeoutException e) {
+            throw new RefreshQueueUnavailableException(e);
+        }
     }
 
     private int parseInt(Object value) {

@@ -94,7 +94,7 @@ public class RiotSummonerClient {
     }
 
     // puuid로 Summoner 상세정보 가져오는 함수
-    private RiotSummonerResponse getSummonerByPuuid(String puuid) {
+    public RiotSummonerResponse getSummonerByPuuid(String puuid) {
         String url = krBaseUrl + summonerByPuuidPath;
 
         URI uri = UriComponentsBuilder

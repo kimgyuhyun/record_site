@@ -34,7 +34,7 @@ public class RefreshJobWorker implements SmartLifecycle {
             RefreshJobStore jobStore,
             MatchService matchService,
             @Value("${riot.refresh.worker-enabled:true}") boolean enabled,
-            @Value("${riot.refresh.block-timeout-seconds:5}") long blockTimeoutSeconds) {
+            @Value("${riot.refresh.block-timeout-seconds:1}") long blockTimeoutSeconds) {
         this.jobStore = jobStore;
         this.matchService = matchService;
         this.enabled = enabled;

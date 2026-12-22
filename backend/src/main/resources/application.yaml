@@ -28,6 +28,10 @@ spring:
       # 같은 자동설정 커넥션 팩토리를 공유하므로 이 한 줄이 두 경로 모두에 적용된다.
       # dev(무인증)는 빈 값이 기본 — 빈 password 는 AUTH 를 보내지 않는다.
       password: ${REDIS_PASSWORD:}
+      # 지정하지 않으면 Lettuce 기본값 60초를 기다려, Redis 가 멈췄을 때 DB 폴백이 nginx 의 60초 제한을 넘긴다.
+      # timeout 은 워커의 BLMOVE 에도 적용된다. riot.refresh.block-timeout-seconds 를 이보다 짧게 유지해야 한다.
+      timeout: 2s
+      connect-timeout: 2s
       # Redis 는 캐시 용도로만 쓴다(Repository 저장소 아님). JPA 리포지토리를 Redis 로 오인 스캔하지 않게 끔.
       repositories:
         enabled: false
@@ -137,7 +141,10 @@ riot:
     worker-enabled: true
     lock-ttl-seconds: 120        # 성공 시점부터 적용할 쿨다운
     job-ttl-seconds: 600         # 대기·처리 락과 작업 상태의 TTL. 처리 시작·진행 때 갱신
-    block-timeout-seconds: 5     # BLMOVE 블록 최대 대기(초). 이 주기로 종료 플래그를 확인
+    # BLMOVE 블록 최대 대기(초). 이 주기로 종료 플래그를 확인한다.
+    # spring.data.redis.timeout(2초)보다 확실히 짧아야 한다. 같거나 길면 빈 큐에서도 명령 타임아웃이 먼저 나서
+    # 워커가 오류와 복구를 반복한다.
+    block-timeout-seconds: 1
     max-attempts: 3             # 장애 복구를 포함한 최대 처리 시작 횟수
     collect-concurrency: 5       # 신규 매치 동시 수집 개수. DB 커넥션 풀·Riot 공유 예산 고려해 작게 유지
 

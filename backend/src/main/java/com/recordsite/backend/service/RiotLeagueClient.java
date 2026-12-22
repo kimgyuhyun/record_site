@@ -11,7 +11,6 @@ import org.springframework.web.util.UriComponentsBuilder;
 
 import java.net.URI;
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.List;
 
 @Service
@@ -46,7 +45,7 @@ public class RiotLeagueClient {
         return restTemplate.getForObject(uri, RiotLeagueListResponse.class);
     }
 
-    // puuid로 솔로랭크/자유랭크 정보 가져오기
+    // puuid로 솔로랭크/자유랭크 정보 가져오기. 빈 목록은 언랭을 뜻하므로 본문이 없는 응답은 예외로 구분한다.
     public List<RiotLeagueEntryResponse> getLeagueEntriesByPuuid(String puuid) {
         String url = baseUrl + leagueEntriesByPuuidPath;
 
@@ -58,7 +57,7 @@ public class RiotLeagueClient {
 
         RiotLeagueEntryResponse[] entries = restTemplate.getForObject(uri, RiotLeagueEntryResponse[].class);
         if (entries == null) {
-            return Collections.emptyList();
+            throw new IllegalStateException("Riot 랭크 응답 본문이 null");
         }
         return Arrays.asList(entries);
     }
