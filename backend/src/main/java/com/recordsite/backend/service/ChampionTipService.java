@@ -28,6 +28,7 @@ public class ChampionTipService {
 
     private static final int NICKNAME_MAX = 20;
     private static final int CONTENT_MAX = 500;
+    private static final int LANGUAGE_MAX = 20;
     private static final int PASSWORD_MIN = 4;
     private static final int PASSWORD_MAX = 30;
     private static final int MAX_PAGE_SIZE = 50;
@@ -62,6 +63,9 @@ public class ChampionTipService {
         String content = require(request.content(), "팁 내용", CONTENT_MAX);
         String passwordHash = passwordEncoder.encode(requirePassword(request.password()));
         String language = blankToNull(request.language()) == null ? DEFAULT_LANGUAGE : request.language().trim();
+        if (language.length() > LANGUAGE_MAX) {
+            throw new InvalidTipRequestException("언어는 " + LANGUAGE_MAX + "자 이내여야 합니다.");
+        }
 
         ChampionTip tip = ChampionTip.of(
                 request.championId(), nickname, content,
