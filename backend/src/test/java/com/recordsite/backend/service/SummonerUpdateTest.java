@@ -1,5 +1,10 @@
 package com.recordsite.backend.service;
 
+import org.springframework.web.client.ResourceAccessException;
+import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpHeaders;
+import com.recordsite.backend.dto.RiotAccountResponse;
 import com.recordsite.backend.dto.RiotLeagueEntryResponse;
 import com.recordsite.backend.dto.RiotSummonerResponse;
 import com.recordsite.backend.dto.SummonerDto;
@@ -31,6 +36,8 @@ import java.util.stream.IntStream;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 // 소환사 한 행을 검색·랭크 갱신·프로필 갱신·puuid 이관이 함께 쓴다. 실제 커밋과 유니크 제약으로 확인한다.
@@ -53,6 +60,7 @@ class SummonerUpdateTest {
     final String puuid = UUID.randomUUID().toString();
     final String oldName = "old-" + puuid;
     final String newName = "new-" + puuid;
+    final String otherPuuid = "other-" + puuid;
 
     @BeforeEach
     void stubRiot() {
@@ -64,7 +72,7 @@ class SummonerUpdateTest {
 
     @AfterEach
     void cleanup() {
-        jdbc.update("delete from summoner where puuid in (?, ?)", puuid, "moved-" + puuid);
+        jdbc.update("delete from summoner where puuid in (?, ?, ?)", puuid, "moved-" + puuid, otherPuuid);
     }
 
     @Test
@@ -128,11 +136,11 @@ class SummonerUpdateTest {
     @DisplayName("저장된 소환사를 조회하는 사이 커밋된 랭크를 옛값으로 되돌리지 않는다")
     void lookupKeepsConcurrentRank() {
         saveGoldSummoner();
-        Summoner beforeCommit = summoners.findByNameAndTagLine(oldName, TAG);
+        List<Summoner> beforeCommit = summoners.findAllByNameAndTagLine(oldName, TAG);
         doAnswer(call -> {
             commitElsewhere("update summoner set solo_tier = 'PLATINUM' where puuid = ?", puuid);
             return beforeCommit;
-        }).when(summoners).findByNameAndTagLine(oldName, TAG);
+        }).when(summoners).findAllByNameAndTagLine(oldName, TAG);
 
         service.findSummonerByRiotId(oldName, TAG);
 
@@ -235,5 +243,114 @@ class SummonerUpdateTest {
         entry.setTier("DIAMOND");
         entry.setRank("IV");
         return entry;
+    }
+
+    @Test
+    @DisplayName("옛 이름을 다른 사람이 가져갔으면 새 주인을 돌려주고 이전 주인의 이름을 고친다")
+    void reassignedNameReturnsNewOwner() {
+        saveGoldSummoner();
+        stubNewOwnerOf(oldName);
+        when(riotSummoner.getAccountByPuuid(puuid)).thenReturn(account(newName, TAG));
+
+        assertThat(service.findSummonerByRiotId(oldName, TAG).getPuuid()).isEqualTo(otherPuuid);
+
+        assertThat(column("name")).isEqualTo(newName);
+        assertThat(column("solo_tier")).isEqualTo("GOLD");
+        // 두 번째 검색은 저장된 새 주인으로 답한다
+        assertThat(service.findSummonerByRiotId(oldName, TAG).getPuuid()).isEqualTo(otherPuuid);
+        verify(riotSummoner, times(1)).getPuuidByRiotId(oldName, TAG);
+    }
+
+    @Test
+    @DisplayName("이전 주인의 계정이 없어져 이름을 고칠 수 없어도 새 주인을 돌려준다")
+    void reassignedNameWithDeletedPreviousOwner() {
+        saveGoldSummoner();
+        stubNewOwnerOf(oldName);
+        when(riotSummoner.getAccountByPuuid(puuid)).thenThrow(riotError(HttpStatus.NOT_FOUND));
+
+        assertThat(service.findSummonerByRiotId(oldName, TAG).getPuuid()).isEqualTo(otherPuuid);
+        assertThat(service.findSummonerByRiotId(oldName, TAG).getPuuid()).isEqualTo(otherPuuid);
+    }
+
+    // 저장된 puuid 가 Riot 에서 무효가 된 경우다. 여기서 새 행을 만들면 전적 갱신 때의 puuid 이관이 막힌다.
+    @Test
+    @DisplayName("저장된 puuid를 Riot이 해석하지 못하면 주인이 바뀐 것으로 보지 않는다")
+    void stalePuuidIsNotReassigned() {
+        saveGoldSummoner();
+        stubNewOwnerOf(oldName);
+        when(riotSummoner.getAccountByPuuid(puuid)).thenThrow(riotError(HttpStatus.BAD_REQUEST));
+
+        assertThat(service.findSummonerByRiotId(oldName, TAG).getPuuid()).isEqualTo(puuid);
+        assertThat(summoners.findBypuuid(otherPuuid)).isNull();
+    }
+
+    @Test
+    @DisplayName("이름 확인은 1시간에 한 번만 하고, 지나면 다시 한다")
+    void nameCheckIsThrottled() {
+        saveGoldSummoner();
+        when(riotSummoner.getPuuidByRiotId(oldName, TAG)).thenReturn(puuid);
+
+        service.findSummonerByRiotId(oldName, TAG);
+        service.findSummonerByRiotId(oldName, TAG);
+        verify(riotSummoner, times(1)).getPuuidByRiotId(oldName, TAG);
+
+        jdbc.update("update summoner set name_checked_at = name_checked_at - interval 61 minute where puuid = ?", puuid);
+        service.findSummonerByRiotId(oldName, TAG);
+        verify(riotSummoner, times(2)).getPuuidByRiotId(oldName, TAG);
+    }
+
+    @Test
+    @DisplayName("같은 이름을 동시에 검색해도 이름 확인은 한 번만 한다")
+    void concurrentSearchesCheckNameOnce() throws Exception {
+        int count = 8;
+        Summoner stored = saveGoldSummoner();
+        CyclicBarrier barrier = new CyclicBarrier(count);
+        doAnswer(call -> {
+            barrier.await(10, TimeUnit.SECONDS);
+            return List.of(stored);
+        }).when(summoners).findAllByNameAndTagLine(oldName, TAG);
+
+        try (var executor = Executors.newFixedThreadPool(count)) {
+            var calls = IntStream.range(0, count)
+                    .mapToObj(i -> executor.submit(() -> service.findSummonerByRiotId(oldName, TAG)))
+                    .toList();
+            for (var call : calls) {
+                assertThat(call.get(20, TimeUnit.SECONDS).getPuuid()).isEqualTo(puuid);
+            }
+        }
+
+        verify(riotSummoner, times(1)).getPuuidByRiotId(oldName, TAG);
+    }
+
+    @Test
+    @DisplayName("Riot이 실패하면 저장된 소환사로 응답하고 1시간 안에는 다시 부르지 않는다")
+    void nameCheckFailureFallsBackToStored() {
+        saveGoldSummoner();
+        when(riotSummoner.getPuuidByRiotId(oldName, TAG)).thenAnswer(call -> {
+            assertThat(pool.getHikariPoolMXBean().getActiveConnections()).isZero();
+            throw new ResourceAccessException("timeout");
+        });
+
+        assertThat(service.findSummonerByRiotId(oldName, TAG).getPuuid()).isEqualTo(puuid);
+        assertThat(service.findSummonerByRiotId(oldName, TAG).getPuuid()).isEqualTo(puuid);
+        verify(riotSummoner, times(1)).getPuuidByRiotId(oldName, TAG);
+    }
+
+    private void stubNewOwnerOf(String name) {
+        RiotSummonerResponse profile = riotProfile();
+        profile.setPuuid(otherPuuid);
+        when(riotSummoner.getPuuidByRiotId(name, TAG)).thenReturn(otherPuuid);
+        when(riotSummoner.getSummonerByPuuid(otherPuuid)).thenReturn(profile);
+    }
+
+    private static RiotAccountResponse account(String gameName, String tagLine) {
+        RiotAccountResponse account = new RiotAccountResponse();
+        account.setGameName(gameName);
+        account.setTagLine(tagLine);
+        return account;
+    }
+
+    private static HttpClientErrorException riotError(HttpStatus status) {
+        return HttpClientErrorException.create(status, "", HttpHeaders.EMPTY, new byte[0], null);
     }
 }

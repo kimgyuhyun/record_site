@@ -18,7 +18,9 @@ services:
     environment:
       MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD required}
       MYSQL_DATABASE: loldb
-    command: --innodb-buffer-pool-size=256M
+    # performance_schema 는 켜 두기만 해도 메모리를 230MB 가량 쓴다. 버퍼 풀 256M 과 합치면 mem_limit 을 넘어,
+    # 스왑이 없는 호스트에서는 mysqldump 같은 전체 조회 중에 mysqld 가 OOM(exit 137)으로 죽는다. 쓰는 곳이 없어 끈다.
+    command: --innodb-buffer-pool-size=256M --performance-schema=OFF
     # data 망에만 둔다 — 웹 계층(nginx/frontend)에서 직접 도달 불가, 인터넷 egress 도 불가.
     networks:
       - data

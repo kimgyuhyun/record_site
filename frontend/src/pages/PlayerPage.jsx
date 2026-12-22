@@ -104,7 +104,7 @@ export default function PlayerPage() {
     } catch (err) {
       console.error(err);
       setError(err.response?.status === 503
-        ? '요청이 많습니다. 잠시 후 다시 시도해 주세요.'
+        ? err.response.data?.message || '요청이 많습니다. 잠시 후 다시 시도해 주세요.'
         : NOT_FOUND_MESSAGE);
     } finally {
       setLoading(false);
@@ -149,7 +149,7 @@ export default function PlayerPage() {
     } catch (err) {
       if (activeRefresh.current !== refresh) return;
       console.error(err);
-      setError('전적 갱신 요청 중 오류가 발생했습니다.');
+      setError(err.response?.data?.message || '전적 갱신 요청 중 오류가 발생했습니다.');
       stopRefreshing();
     }
   };

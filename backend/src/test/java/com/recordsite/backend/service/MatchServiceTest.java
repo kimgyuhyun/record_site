@@ -169,4 +169,15 @@ class MatchServiceTest {
         assertEquals(2, total[0]);     // 신규 2건이 분모
         assertEquals(2, doneCount[0]); // 2건 모두 처리(전진)
     }
+
+    @Test
+    @DisplayName("최근 매치가 없어도 랭크를 갱신한다")
+    void refresh_noMatches_updatesLeague() {
+        String puuid = "puuid-1";
+        when(riotMatchClient.getMatchIdsByPuuid(puuid, 0, 20)).thenReturn(List.of());
+
+        assertEquals(0, matchService.refreshMatchesByPuuid(puuid, RefreshProgress.NONE));
+
+        verify(leagueService).updateAndSaveLeague(puuid);
+    }
 }

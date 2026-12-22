@@ -65,8 +65,8 @@ public class RiotSummonerClient {
         return getSummonerByPuuid(puuid); // puuid로 소환사 상세정보 얻는 함수
     }
 
-    // RiotId=gameName, tagLine 으로 Puuid 가져오는 함수
-    private String getPuuidByRiotId(String gameName, String tagLine) {
+    // RiotId=gameName, tagLine 으로 Puuid 가져오는 함수. 그 이름을 쓰는 계정이 없으면 null.
+    public String getPuuidByRiotId(String gameName, String tagLine) {
 
         String safeGameName = UriUtils.encodePathSegment(gameName, UTF_8);
         String safeTagLine = UriUtils.encodePathSegment(tagLine, UTF_8);

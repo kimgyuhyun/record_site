@@ -65,6 +65,9 @@ public class Summoner {
     // 마지막 랭크 갱신 시각
     @Column private LocalDateTime rankUpdatedAt;
 
+    // 이 이름의 주인이 바뀌었는지 Riot 에 마지막으로 확인한 시각. null 이면 확인한 적이 없다.
+    @Column private LocalDateTime nameCheckedAt;
+
     public static Summoner from(RiotSummonerResponse res) {
         return Summoner.builder()
                 .puuid(res.getPuuid())
@@ -72,6 +75,12 @@ public class Summoner {
                 .level(res.getSummonerLevel())
                 .revisionDate(res.getRevisionDate())
                 .build();
+    }
+
+    public void updateName(String name, String tagLine) {
+        this.name = name;
+        this.tagLine = tagLine;
+        this.nameCheckedAt = LocalDateTime.now();
     }
 
     public void updateProfile(RiotSummonerResponse res) {

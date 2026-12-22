@@ -81,6 +81,7 @@ public class MatchService {
         refreshProfile(puuid);
         if (matchIdList.isEmpty()) {
             progress.onTotal(0);
+            leagueService.updateAndSaveLeague(puuid);
             return 0;
         }
 

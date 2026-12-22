@@ -22,6 +22,7 @@ public record ChampionTipCreateRequest(
         @Size(min = 4, max = 30, message = "비밀번호는 4~30자여야 합니다.")
         String password,
 
+        @Size(max = 20, message = "언어는 20자 이내여야 합니다.")
         String language
 ) {
 }
