@@ -106,9 +106,13 @@ db_password=$(grep -E '^DB_PASSWORD=' .env | head -1 | cut -d= -f2-)
 [ -n "$db_password" ] || fail "DB_PASSWORD not found in .env"
 ts=$(date -u +%Y%m%d-%H%M%S)
 log "mysqldump → backups/loldb-$ts.sql.gz"
+# 덤프가 끝난 파일만 loldb-*.sql.gz 이름을 갖는다. 바로 그 이름으로 쓰면 중간에 죽었을 때 잘린 파일이
+# 정상 백업처럼 남고, 아래 보관 개수에 들어가 진짜 백업을 밀어낸다.
+backup_tmp="$BACKUP_DIR/in-progress.sql.gz.tmp"
 docker exec -e MYSQL_PWD="$db_password" lol-mysql \
-  mysqldump -uroot --single-transaction --skip-lock-tables loldb | gzip > "$BACKUP_DIR/loldb-$ts.sql.gz"
-[ -s "$BACKUP_DIR/loldb-$ts.sql.gz" ] || fail "backup file is empty"
+  mysqldump -uroot --single-transaction --skip-lock-tables loldb | gzip > "$backup_tmp" \
+  || { status=$?; rm -f "$backup_tmp"; fail "mysqldump failed (exit $status)"; }
+mv "$backup_tmp" "$BACKUP_DIR/loldb-$ts.sql.gz"
 ls -1t "$BACKUP_DIR"/loldb-*.sql.gz 2>/dev/null | tail -n +11 | xargs -r rm -f   # 최근 10개만 보관
 
 # ── 6) 롤백용 현재 이미지 기록 ──

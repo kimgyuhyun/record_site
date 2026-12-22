@@ -49,7 +49,9 @@ case "$*" in
     echo backend >> "$TRACE"
     [[ $SCENARIO != backend-502 ]] || exit 1
     echo '{"tips":[],"totalCount":0,"hasNext":false}' ;;
-  "exec "*mysqldump*) echo fake ;;
+  "exec "*mysqldump*)
+    echo fake
+    [[ $SCENARIO != backup-killed ]] || exit 137 ;;
   "exec "*sha256sum*) sha256sum nginx/default.conf ;;
   "exec lol-frontend timeout "*|"run "*http://1.1.1.1) exit 1 ;;
   "run "*CONNECT*ddragon*) echo '200 Connection established' ;;
@@ -97,4 +99,16 @@ check restart-failure 1 "$restarted" 'rollback nginx restart failed'
 check unhealthy 1 "$restarted$(printf '\nhealth%.0s' {1..30})" 'rollback backend health check failed'
 check frontend-502 1 "$restarted"$'\nhealth\nfrontend' 'rollback nginx frontend check failed'
 check backend-502 1 "$restarted"$'\nhealth\nfrontend\nbackend' 'rollback nginx backend check failed'
+
+# 덤프가 중간에 죽으면 배포를 멈추고, 잘린 파일이 백업으로 남거나 정상 백업을 보관 개수에서 밀어내지 않아야 한다.
+backups=record_site/backups
+rm -f "$backups"/*
+for i in {01..10}; do echo ok > "$backups/loldb-202601$i-000000.sql.gz"; done
+before=$(ls "$backups")
+check backup-killed 1 '' 'mysqldump failed (exit 137)'
+if [[ $(ls -A "$backups") != "$before" ]]; then
+  echo "FAIL backup-killed: backups changed"
+  ls -A "$backups"
+  failures=$((failures + 1))
+fi
 exit "$failures"
