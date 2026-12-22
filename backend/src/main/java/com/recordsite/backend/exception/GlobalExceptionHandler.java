@@ -1,5 +1,6 @@
 package com.recordsite.backend.exception;
 
+import com.fasterxml.jackson.core.JacksonException;
 import com.recordsite.backend.dto.ErrorResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -9,7 +10,10 @@ import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.client.HttpServerErrorException;
+import org.springframework.web.client.RestClientException;
 
+import java.io.IOException;
 import java.util.Objects;
 
 // 예외를 HTTP 응답으로 바꾸는 유일한 지점이다. Controller 와 Service 는 상태 코드를 알지 않는다.
@@ -22,6 +26,30 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(RiotApiBusyException.class)
     public ResponseEntity<ErrorResponse> handleRiotApiBusy(RiotApiBusyException ex) {
         return response(HttpStatus.SERVICE_UNAVAILABLE, "RIOT_API_BUSY", "요청이 많습니다. 잠시 후 다시 시도해 주세요.");
+    }
+
+    // Riot 이 5xx 를 주거나 연결 실패·시간 초과로 응답을 받지 못한 경우.
+    // 그 밖의 실패(만료된 키의 403, 응답 형식 불일치 등)는 우리가 고쳐야 할 문제라 다시 던져 500 으로 남긴다.
+    @ExceptionHandler(RestClientException.class)
+    public ResponseEntity<ErrorResponse> handleRiotApiFailure(RestClientException ex) {
+        if (!(ex instanceof HttpServerErrorException) && !isConnectionFailure(ex)) {
+            throw ex;
+        }
+        // 예외 메시지에는 요청 URL 이 들어 있어 종류와 원인만 남긴다.
+        log.warn("Riot API 응답 없음: {}, 원인={}", ex.getClass().getSimpleName(), String.valueOf(ex.getRootCause()));
+        return response(HttpStatus.SERVICE_UNAVAILABLE, "RIOT_API_UNAVAILABLE",
+                "Riot 서버가 응답하지 않습니다. 잠시 후 다시 시도해 주세요.");
+    }
+
+    // 본문을 읽다 끊기면 ResourceAccessException 이 아닌 예외로 감싸여 오므로 원인을 따라가며 찾는다.
+    // Jackson 의 해석 오류도 IOException 이라 제외한다.
+    private static boolean isConnectionFailure(Throwable ex) {
+        for (Throwable cause = ex; cause != null; cause = cause.getCause()) {
+            if (cause instanceof IOException && !(cause instanceof JacksonException)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     @ExceptionHandler(RefreshQueueUnavailableException.class)
