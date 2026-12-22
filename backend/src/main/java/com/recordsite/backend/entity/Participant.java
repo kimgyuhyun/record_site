@@ -1,5 +1,6 @@
 package com.recordsite.backend.entity;
 
+import com.recordsite.backend.domain.ParticipantBuildOrder;
 import com.recordsite.backend.dto.RiotParticipantResponse;
 import jakarta.persistence.*;
 import lombok.*;
@@ -46,7 +47,7 @@ public class Participant {
     private String puuid; // 계정 고유 ID
 
     @Column(name = "game_name", nullable = false)
-    private String gameName; // 게임 닉네임
+    private String gameName; // 게임 닉네임. Riot 이 주지 않으면 빈 문자열
 
     @Column(name = "tag_line")
     private String tagLine; // 아이디 태그
@@ -186,10 +187,10 @@ public class Participant {
 
     // ── 타임라인에서 추출한 빌드 순서. 타임라인 호출 실패/구버전 적재분은 null. ──
     // skillBuildOrder: 레벨업 순서를 Q/W/E/R 로 이어 붙인 문자열(예: "QWEQQR...") — 진화 제외
-    @Column(name = "skill_build_order", length = 32)
+    @Column(name = "skill_build_order", length = ParticipantBuildOrder.SKILL_MAX_LENGTH)
     private String skillBuildOrder;
     // itemBuildOrder: "아이템id:구매초" 를 구매 순서대로 콤마로 이어 붙인 문자열(예: "1055:8,2003:8,...")
-    @Column(name = "item_build_order", length = 1024)
+    @Column(name = "item_build_order", length = ParticipantBuildOrder.ITEM_MAX_LENGTH)
     private String itemBuildOrder;
 
     public static Participant from(RiotParticipantResponse res, Match match) {
@@ -216,7 +217,7 @@ public class Participant {
                 .match(match)
                 .participantId(res.getParticipantId())
                 .puuid(res.getPuuid())
-                .gameName(res.getRiotIdGameName())
+                .gameName(res.getRiotIdGameName() == null ? "" : res.getRiotIdGameName())
                 .tagLine(res.getRiotIdTagline())
                 .teamId(res.getTeamId())
                 .win(res.isWin())

@@ -21,6 +21,10 @@ const MetaContext = createContext({
   championNameById: {},
 });
 
+/* Riot 이 참가자 이름을 주지 않은 경기는 빈 이름으로 내려온다 */
+const UNKNOWN_NAME = '이름 없음';
+const riotIdText = (p) => (p.gameName ? `${p.gameName}#${p.tagLine}` : UNKNOWN_NAME);
+
 /* DDragon 설명 텍스트는 <br>/<stats> 등 HTML 태그를 포함 → 툴팁용 평문으로 정리 */
 const stripHtml = (s) => (s || '')
   .replace(/<br\s*\/?>/gi, '\n')
@@ -619,7 +623,7 @@ function PlayerRow({ row, championKeyById, spellMap, runeIconById, styleIconById
         <div style={{ minWidth: 0 }}>
           <div
             onClick={() => onSummonerClick?.(row.gameName, row.tagLine)}
-            title={`${row.gameName}#${row.tagLine}`}
+            title={riotIdText(row)}
             style={{
               color: T.txtName, fontSize: 13, fontWeight: isMe ? 700 : 500,
               whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
@@ -628,10 +632,12 @@ function PlayerRow({ row, championKeyById, spellMap, runeIconById, styleIconById
             onMouseEnter={e => { e.currentTarget.style.textDecoration = 'underline'; }}
             onMouseLeave={e => { e.currentTarget.style.textDecoration = 'none'; }}
           >
-            {row.gameName}
-            <span style={{ color: T.txtMuted, fontWeight: 400, fontSize: 11 }}>
-              #{row.tagLine}
-            </span>
+            {row.gameName || UNKNOWN_NAME}
+            {row.gameName && (
+              <span style={{ color: T.txtMuted, fontWeight: 400, fontSize: 11 }}>
+                #{row.tagLine}
+              </span>
+            )}
           </div>
           <div style={{ color: T.txtSub, fontSize: 11, marginTop: 2 }}>
             {row.championName}
@@ -883,7 +889,7 @@ function ArenaMiniList({ parts, championKeyById, myPuuid, onSummonerClick }) {
             championName={r.championName} size={16} />
           <span
             onClick={(e) => { e.stopPropagation(); onSummonerClick?.(r.gameName, r.tagLine); }}
-            title={`${r.gameName}#${r.tagLine}`}
+            title={riotIdText(r)}
             style={{
               fontSize: 11, color: r.puuid === myPuuid ? T.txtName : T.txtSub,
               fontWeight: r.puuid === myPuuid ? 700 : 400,
@@ -892,7 +898,7 @@ function ArenaMiniList({ parts, championKeyById, myPuuid, onSummonerClick }) {
             }}
             onMouseEnter={e => { e.currentTarget.style.textDecoration = 'underline'; }}
             onMouseLeave={e => { e.currentTarget.style.textDecoration = 'none'; }}
-          >{r.gameName}</span>
+          >{r.gameName || UNKNOWN_NAME}</span>
         </div>
       ))}
     </div>
@@ -1576,7 +1582,7 @@ function MatchCard({ match, championKeyById, championNameById, spellMap, runeIco
                     />
                     <span
                       onClick={(e) => { e.stopPropagation(); onSummonerClick?.(r.gameName, r.tagLine); }}
-                      title={`${r.gameName}#${r.tagLine}`}
+                      title={riotIdText(r)}
                       style={{
                         fontSize: 11, color: r.puuid === match.myPuuid ? T.txtName : T.txtSub,
                         fontWeight: r.puuid === match.myPuuid ? 700 : 400,
@@ -1585,7 +1591,7 @@ function MatchCard({ match, championKeyById, championNameById, spellMap, runeIco
                       }}
                       onMouseEnter={e => { e.currentTarget.style.textDecoration = 'underline'; }}
                       onMouseLeave={e => { e.currentTarget.style.textDecoration = 'none'; }}
-                    >{r.gameName}</span>
+                    >{r.gameName || UNKNOWN_NAME}</span>
                   </div>
                 ))}
               </div>

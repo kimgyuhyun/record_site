@@ -13,6 +13,10 @@ import java.util.Map;
 // 둘 다 추출된 이벤트가 없으면 null (= 데이터 없음, 빈 문자열과 구분).
 public record ParticipantBuildOrder(String skillBuildOrder, String itemBuildOrder) {
 
+    // 저장 컬럼 길이. 이벤트 수에는 상한이 없으므로 넘는 뒷부분은 버린다. 부가 정보 때문에 매치 저장이 실패하면 안 된다.
+    public static final int SKILL_MAX_LENGTH = 32;
+    public static final int ITEM_MAX_LENGTH = 8192;
+
     private static final String ITEM_PURCHASED = "ITEM_PURCHASED";
     private static final String SKILL_LEVEL_UP = "SKILL_LEVEL_UP";
     private static final String EVOLVE = "EVOLVE";
@@ -53,15 +57,16 @@ public record ParticipantBuildOrder(String skillBuildOrder, String itemBuildOrde
                     if (slot == null) continue;
                     char letter = skillLetter(slot);
                     if (letter == '?') continue; // 알 수 없는 슬롯은 버린다
-                    skillByPid.computeIfAbsent(pid, k -> new StringBuilder()).append(letter);
+                    StringBuilder sb = skillByPid.computeIfAbsent(pid, k -> new StringBuilder());
+                    if (sb.length() < SKILL_MAX_LENGTH) sb.append(letter);
 
                 } else if (ITEM_PURCHASED.equals(type)) {
                     Integer itemId = event.getItemId();
                     if (itemId == null || itemId <= 0) continue;
                     long seconds = event.getTimestamp() == null ? 0 : event.getTimestamp() / 1000;
                     StringBuilder sb = itemByPid.computeIfAbsent(pid, k -> new StringBuilder());
-                    if (sb.length() > 0) sb.append(',');
-                    sb.append(itemId).append(':').append(seconds);
+                    String entry = (sb.isEmpty() ? "" : ",") + itemId + ':' + seconds;
+                    if (sb.length() + entry.length() <= ITEM_MAX_LENGTH) sb.append(entry);
                 }
             }
         }
