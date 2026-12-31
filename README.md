@@ -299,7 +299,7 @@ push 한 직후 레지스트리 digest 를 `image-digests` 아티팩트로 남�
 2. **IOC 스캔 게이트** — 크립토마이너/C2 지표 검사, 발견 시 배포 차단
 3. **DB 백업**(mysqldump, 최근 10개 보관)
 4. 롤백용 현재 이미지 기록 → digest 고정으로 배포(서버 재빌드 없음)
-5. **배포 후 health 검증**(`/actuator/health` UP), 실패 시 **자동 롤백**
+5. **배포 후 검증**(백엔드 `/actuator/health` UP → nginx 를 거친 첫 화면과 팁 조회 API), 계속 실패하면 **자동 롤백**(되돌려도 배포는 실패로 끝남)
 
 수동 재배포는 `workflow_dispatch` 를 입력 없이 실행합니다(main 의 최근 성공 CI 를 쓰며, 그 커밋이 main HEAD 와 같아야 합니다).
 과거 릴리스로 롤백할 때는 `ci_run_id` 에 그 릴리스의 CI 실행 ID 를 넣습니다. 아티팩트 보존 기간(기본 90일)이 지난 릴리스는

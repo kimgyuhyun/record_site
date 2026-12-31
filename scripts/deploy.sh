@@ -158,7 +158,7 @@ log "compose up -d --no-build"
 log "restart edge nginx to re-resolve upstream IPs"
 docker restart lol-nginx >/dev/null
 
-# ── 8) 배포 후 검증: 백엔드 health UP (내부망 원샷 컨테이너) ──
+# ── 8) 배포 후 검증: 백엔드 health UP (내부망 원샷 컨테이너) → nginx 를 거친 화면과 API ──
 #   JRE 이미지엔 curl 이 없어, 방금 띄운 엣지 nginx 와 같은 이미지의 busybox wget 을 재사용한다.
 #   이름을 여기 다시 적지 않고 컨테이너에서 읽는다 — compose 의 tag@digest 고정과 어긋날 수 없다.
 PROBE_IMAGE=$(docker inspect --format '{{.Config.Image}}' lol-nginx)
@@ -183,19 +183,39 @@ check_nginx(){
   [[ $out == *"$2"* ]]
 }
 
-if ! wait_for_backend; then
-  log "HEALTH CHECK FAILED → checking previous images"
-  check_ref "$prev_backend" "$BACKEND_REPO" || fail "backend health check failed (rollback unavailable: missing or invalid backend digest)"
-  check_ref "$prev_frontend" "$FRONTEND_REPO" || fail "backend health check failed (rollback unavailable: missing or invalid frontend digest)"
+# 재기동 직후의 느린 첫 응답을 고장으로 보지 않도록 몇 번 다시 확인한다.
+wait_for_nginx(){   # <경로> <본문에 있어야 할 문자열>
+  local attempt
+  for ((attempt=1; attempt<=5; attempt++)); do
+    check_nginx "$1" "$2" && return 0
+    log "$failed_check check attempt $attempt/5 failed"
+    ((attempt == 5)) || sleep 3 || return 1
+  done
+  return 1
+}
+
+# 실패하면 failed_check 에 실패한 검사의 이름이 남는다.
+verify_release(){
+  failed_check="backend health"
+  wait_for_backend || return 1
+  failed_check="nginx frontend"
+  wait_for_nginx / 'id="root"' || return 1
+  failed_check="nginx API"
+  wait_for_nginx '/api/champion-tips?championId=1&sort=recent&size=1' '"tips":'
+}
+
+if ! verify_release; then
+  cause="$failed_check check failed"
+  log "$cause → checking previous images"
+  check_ref "$prev_backend" "$BACKEND_REPO" || fail "$cause (rollback unavailable: missing or invalid backend digest)"
+  check_ref "$prev_frontend" "$FRONTEND_REPO" || fail "$cause (rollback unavailable: missing or invalid frontend digest)"
 
   export BACKEND_IMAGE="$prev_backend" FRONTEND_IMAGE="$prev_frontend"
-  "${COMPOSE[@]}" up -d --no-build || fail "backend health check failed (rollback compose up failed)"
-  docker restart lol-nginx >/dev/null || fail "backend health check failed (rollback nginx restart failed)"
-  wait_for_backend || fail "backend health check failed (rollback backend health check failed)"
-  check_nginx / 'id="root"' || fail "backend health check failed (rollback nginx frontend check failed)"
-  check_nginx '/api/champion-tips?championId=1&sort=recent&size=1' '"tips":' \
-    || fail "backend health check failed (rollback nginx backend check failed)"
-  fail "backend health check failed (previous images restored and verified: health and nginx routes)"
+  "${COMPOSE[@]}" up -d --no-build || fail "$cause (rollback compose up failed)"
+  docker restart lol-nginx >/dev/null || fail "$cause (rollback nginx restart failed)"
+  # 이미지만 되돌린다. nginx·compose 설정은 이 커밋의 것이라, 원인이 설정이면 되돌린 뒤에도 실패한다.
+  verify_release || fail "$cause (previous images started but recovery NOT verified: rollback $failed_check check failed)"
+  fail "$cause (previous images restored and verified: health and nginx routes)"
 fi
 
 # ── 9) 보안 불변식 검증: 웹 계층(frontend)의 격리 ──
@@ -337,6 +357,6 @@ else
   log "WARNING: crontab 이 없어 감시 스크립트를 등록하지 못했다"
 fi
 
-log "deploy OK ($TAG) — backend health UP"
+log "deploy OK ($TAG) — backend health UP, nginx frontend/API OK"
 docker image prune -f >/dev/null 2>&1 || true
 docker logout "$REGISTRY" >/dev/null 2>&1 || true
