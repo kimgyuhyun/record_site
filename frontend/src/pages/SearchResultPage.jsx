@@ -125,7 +125,7 @@ export default function SearchResultPage() {
             }}
             onError={e => { e.target.style.visibility = 'hidden'; }}
           />
-          <div style={{ flex: 1, minWidth: 0 }}>
+          <div className="summoner-name" style={{ flex: 1, minWidth: 0 }}>
             <span style={{ color: '#e2e8f0', fontSize: 15, fontWeight: 700 }}>
               {s.name}
             </span>

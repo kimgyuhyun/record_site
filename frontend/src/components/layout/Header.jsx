@@ -68,10 +68,7 @@ export default function Header({ region, setRegion }) {
       borderBottom: '1px solid #1a2535',
       boxShadow: '0 1px 12px rgba(0,0,0,0.6)',
     }}>
-      <div style={{
-        maxWidth: 1200, margin: '0 auto', padding: '0 20px',
-        height: 52, display: 'flex', alignItems: 'center', gap: 12,
-      }}>
+      <div className="site-header" style={{ maxWidth: 1200, margin: '0 auto', alignItems: 'center' }}>
 
         {/* 로고 */}
         <a href="/" onClick={e => { e.preventDefault(); navigate('/'); }}
@@ -85,12 +82,12 @@ export default function Header({ region, setRegion }) {
         </a>
 
         {/* 리전 드롭다운 */}
-        <div style={{ position: 'relative', flexShrink: 0 }}>
+        <div className="site-header-region" style={{ position: 'relative', flexShrink: 0 }}>
           <select value={region} onChange={e => setRegion(e.target.value)} style={{
             background: '#151d2e', border: '1px solid #2a3a4a', borderRadius: 6,
             color: '#c8d0dc', fontSize: 13, fontWeight: 700,
             padding: '5px 26px 5px 10px', cursor: 'pointer', outline: 'none',
-            appearance: 'none', WebkitAppearance: 'none', height: 34,
+            appearance: 'none', WebkitAppearance: 'none',
           }}>
             {REGIONS.map(r => <option key={r} value={r} style={{ background: '#151d2e' }}>{r}</option>)}
           </select>
@@ -101,13 +98,13 @@ export default function Header({ region, setRegion }) {
         </div>
 
         {/* 검색창 */}
-        <div style={{ flex: 1, maxWidth: 480 }}>
-          <div style={{
+        <div className="site-header-search">
+          <div className="site-header-search-box" style={{
             display: 'flex', alignItems: 'center',
             background: '#151d2e',
             border: `1px solid ${focused ? '#5383e8' : '#2a3a4a'}`,
             borderRadius: '6px', transition: 'border-color 0.15s',
-            height: 36, overflow: 'hidden',
+            overflow: 'hidden',
           }}>
             <input
               ref={inputRef}
@@ -124,7 +121,7 @@ export default function Header({ region, setRegion }) {
               }}
             />
             <button onClick={handleSearch} style={{
-              background: '#5383e8', border: 'none', width: 44, height: 36, flexShrink: 0,
+              background: '#5383e8', border: 'none', width: 44, flexShrink: 0,
               display: 'flex', alignItems: 'center', justifyContent: 'center',
               cursor: 'pointer', color: '#ffffff', transition: 'background 0.15s',
             }}
@@ -137,7 +134,7 @@ export default function Header({ region, setRegion }) {
         </div>
 
         {/* 네비 */}
-        <nav style={{ display: 'flex', gap: 2, marginLeft: 'auto', flexShrink: 0 }}>
+        <nav className="site-header-nav" style={{ display: 'flex', gap: 2, marginLeft: 'auto', flexShrink: 0 }}>
           {NAV_ITEMS.map(({ label, to }) => (
             <button key={label}
               onClick={to ? () => navigate(to) : undefined}

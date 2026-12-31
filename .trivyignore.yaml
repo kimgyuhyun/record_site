@@ -45,3 +45,22 @@ vulnerabilities:
       scope). The backend serves JSON only and has no SSE endpoint or fragment rendering, so
       the vulnerable path is not reachable. Revisit on expiry.
     expired_at: 2027-04-07
+
+  # ── Spring MVC 함수형 라우팅의 SSE 스트림 (backend 이미지의 app.jar) ──
+  # 상황: 위 두 건과 같다. spring-webmvc 6.2.19 가 해당되고 무료 수정 버전은 7.0.9 뿐이다
+  #       (6.2.20 은 유료 지원 전용, https://spring.io/security/cve-2026-59313).
+  #
+  # 감수 근거: 취약점은 함수형 라우팅(RouterFunction)의 ServerResponse.sse() 로 일반 텍스트를
+  #       내려보내는 앱에만 해당한다. 이 백엔드에는 RouterFunction·ServerResponse·SseEmitter·
+  #       ServerSentEvent·text/event-stream 을 쓰는 코드가 없다(backend/src 검색 기준).
+  #       SSE 를 새로 쓰게 되면 만료일 전이라도 이 예외부터 다시 판단한다.
+  #
+  # 만료일: 위와 같은 재검토일로 맞춰 한 번에 다시 본다.
+  - id: CVE-2026-59313
+    statement: >-
+      spring-webmvc 6.2.19: SSE stream corruption via ServerResponse.sse() in functional
+      routes. The only OSS fix is 7.0.9 (6.2.20 is enterprise-only); same situation as
+      CVE-2026-47884 (Boot 4 migration out of scope). The backend serves JSON only and has
+      no SSE endpoint or functional routes, so the vulnerable path is not reachable.
+      Re-evaluate before adding any SSE endpoint. Revisit on expiry.
+    expired_at: 2027-04-07

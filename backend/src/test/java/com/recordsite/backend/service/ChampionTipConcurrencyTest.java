@@ -60,7 +60,7 @@ class ChampionTipConcurrencyTest {
         createdTipIds.add(tipId);
 
         transactionTemplate.executeWithoutResult(status -> {
-            championTipService.updateTip(tipId, new ChampionTipUpdateRequest("1234", "수정 후"));
+            championTipService.updateTip(tipId, new ChampionTipUpdateRequest("1234", "수정 후"), newActorKey());
             // 수정 트랜잭션이 flush되기 전에 다른 스레드에서 각 요청을 커밋한다.
             CompletableFuture.runAsync(() -> {
                 for (int i = 0; i < 3; i++) {

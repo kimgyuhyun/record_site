@@ -16,7 +16,7 @@ export default function HomePage() {
 
   return (
     <div style={{ maxWidth: 1200, margin: '0 auto', padding: '20px 20px 48px' }}>
-      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 16 }}>
+      <div className="home-columns" style={{ display: 'flex', gap: 16 }}>
 
         {/* 좌측 메인 컬럼 */}
         <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -30,7 +30,7 @@ export default function HomePage() {
         </div>
 
         {/* 우측 사이드바 */}
-        <div style={{ width: 310, flexShrink: 0 }}>
+        <div className="home-sidebar" style={{ flexShrink: 0 }}>
           <HomeSidebar />
         </div>
       </div>

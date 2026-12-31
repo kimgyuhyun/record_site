@@ -154,10 +154,10 @@ export default function RecentGamesSummary({ matches = [], championKeyById = {},
       </div>
 
       {/* 본문 3분할 — 세 영역 동일 폭(flex 1) */}
-      <div style={{ display: 'flex', alignItems: 'stretch' }}>
+      <div className="recent-summary">
 
         {/* ① 종합 전적 */}
-        <div style={{ flex: '1 1 0', minWidth: 0, paddingRight: 20 }}>
+        <div className="recent-summary-part">
           <div style={{ color: C.sub, fontSize: 12, marginBottom: 10 }}>
             {stat.total}전 <span style={{ color: C.win, fontWeight: 700 }}>{stat.wins}승</span>{' '}
             <span style={{ color: C.loss, fontWeight: 700 }}>{stat.losses}패</span>
@@ -181,8 +181,7 @@ export default function RecentGamesSummary({ matches = [], championKeyById = {},
         </div>
 
         {/* ② 플레이한 챔피언 */}
-        <div style={{ flex: '1 1 0', minWidth: 0,
-          borderLeft: `1px solid ${C.divider}`, paddingLeft: 24, paddingRight: 20 }}>
+        <div className="recent-summary-part">
           <div style={{ color: C.sub, fontSize: 12, marginBottom: 12 }}>
             플레이한 챔피언 (최근 {stat.total}게임)
           </div>
@@ -214,9 +213,7 @@ export default function RecentGamesSummary({ matches = [], championKeyById = {},
         </div>
 
         {/* ③ 선호 포지션 (랭크) — 남는 세로 공간에 맞춰 막대 그룹을 수직 중앙 정렬 */}
-        <div style={{ flex: '1 1 0', minWidth: 0,
-          borderLeft: `1px solid ${C.divider}`, paddingLeft: 24,
-          display: 'flex', flexDirection: 'column' }}>
+        <div className="recent-summary-part" style={{ display: 'flex', flexDirection: 'column' }}>
           <div style={{ color: C.sub, fontSize: 12, marginBottom: 12 }}>선호 포지션 (랭크)</div>
           <div style={{ flex: 1, minHeight: 90, display: 'flex',
             alignItems: 'center', justifyContent: 'center', gap: 16 }}>

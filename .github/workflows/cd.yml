@@ -1,5 +1,5 @@
 ## CD — GHCR 이미지를 서버로 배포(SSH). CI 성공 시 자동 배포(연속배포) + 수동 트리거(롤백/재배포).
-## 자동배포지만 배포 전 IOC 게이트·DB 백업, 배포 후 health 검증 + 실패 시 자동 롤백으로 안전장치를 둔다.
+## 자동배포지만 배포 전 IOC 게이트·DB 백업, 배포 후 health·화면·API 검증 + 실패 시 자동 롤백으로 안전장치를 둔다.
 ## 서버 인증: 전용 SSH 배포키(Secret). GHCR pull: 워크플로 GITHUB_TOKEN(단기) — 서버에 장기 PAT 를 두지 않는다.
 ## 필요한 Secrets:
 ##   DEPLOY_SSH_KEY      배포 전용 SSH 개인키(서버 authorized_keys 에 공개키 등록)
@@ -149,8 +149,25 @@ jobs:
             "ubuntu@${{ secrets.DEPLOY_HOST }}" \
             "set -e; cd ~/record_site && git fetch --all --prune && git checkout -f '${{ steps.img.outputs.commit }}' && TAG='${{ steps.img.outputs.commit }}' BACKEND_REF='${{ steps.img.outputs.backend }}' FRONTEND_REF='${{ steps.img.outputs.frontend }}' GHCR_USER='${{ github.actor }}' GHCR_TOKEN='${{ secrets.GITHUB_TOKEN }}' bash scripts/deploy.sh"
 
-      - name: External check (live site 200)
+      - name: External check (live page and API)
         run: |
-          code=$(curl -fsS -o /dev/null -w '%{http_code}' --max-time 15 https://kdagg.kozow.com || true)
-          echo "live site: $code"
-          [ "$code" = "200" ] || { echo "live site not 200"; exit 1; }
+          url="https://kdagg.kozow.com"
+          # 상태 코드만 보면 200 뒤에 전송이 끊기거나 엉뚱한 본문이 와도 통과하므로 셋을 함께 본다.
+          # 받은 본문은 비교에만 쓰고 로그나 출력 변수로 내보내지 않는다.
+          probe(){   # <이름> <경로> <본문에 있어야 할 문자열> — 실패하면 failed 에 이름과 이유를 더한다
+            local out code reason rc=0
+            out=$(curl -fsS -w '\n%{http_code}' --max-time 15 "$url$2") || rc=$?
+            code=${out##*$'\n'}
+            case "$rc:$code" in
+              0:200) if [[ "${out%$'\n'*}" == *"$3"* ]]; then return 0; fi
+                     reason="HTTP 200, 본문이 다름" ;;
+              0:*|22:*) reason="HTTP $code" ;;
+              *) reason="전송 실패, HTTP $code, curl $rc" ;;
+            esac
+            failed="${failed:+$failed, }$1($reason)"
+          }
+          failed=""
+          probe 화면 / 'id="root"'
+          probe API '/api/champion-tips?championId=1&sort=recent&size=1' '"tips":'
+          echo "live site: ${failed:-ok}"
+          [ -z "$failed" ] || { echo "live site check failed"; exit 1; }

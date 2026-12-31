@@ -99,7 +99,7 @@ export default function UserInfo({ summoner, onRefresh, refreshing, cooldown = 0
         {/* 이름 + 버튼 */}
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-            <h2 style={{ margin: 0, color: '#e8e0d0', fontSize: 24, fontWeight: 800, letterSpacing: '-0.5px' }}>
+            <h2 className="summoner-name" style={{ margin: 0, color: '#e8e0d0', fontSize: 24, fontWeight: 800, letterSpacing: '-0.5px' }}>
               {summoner.name}
               <span style={{ color: '#6b7a8d', fontWeight: 500, fontSize: 18 }}>
                 #{summoner.tagLine}

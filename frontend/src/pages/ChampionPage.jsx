@@ -209,7 +209,7 @@ function Header({ champKey, champName, detail, queueType, onQueueChange }) {
         <span style={{ color: C.muted, fontSize: 12, fontWeight: 600 }}>패치 {PATCH}</span>
       </div>
 
-      <div style={{ display: 'flex', alignItems: 'center', gap: 18, padding: '18px 20px' }}>
+      <div className="champion-head" style={{ display: 'flex', alignItems: 'center', gap: 18, padding: '18px 20px' }}>
         {champKey && <img src={imgChampion(champKey)} alt={champName} width={72} height={72}
           style={{ borderRadius: 12, border: '2px solid #c89b3c' }} />}
         <div style={{ flex: 1, minWidth: 0 }}>
@@ -225,7 +225,7 @@ function Header({ champKey, champName, detail, queueType, onQueueChange }) {
           </div>
         </div>
         {detail && (
-          <div style={{ display: 'flex' }}>
+          <div className="champion-head-stats" style={{ display: 'flex' }}>
             <Stat label="승률" value={pct(detail.winRate, 1)} />
             <Stat label="픽률" value={pct(detail.pickRate, 1)} divider />
             <Stat label="밴율" value={pct(detail.banRate, 1)} divider />
@@ -310,7 +310,7 @@ function RunesSection({ champName, runes, totalGames, runeTree, runeIconById }) 
 
   return (
     <Section title={`${champName} 룬 세팅`}>
-      <div style={{ display: 'flex', gap: 10, marginBottom: 18 }}>
+      <div className="phone-stack" style={{ gap: 10, marginBottom: 18 }}>
         {top.map((r, i) => {
           const active = i === idx;
           return (
@@ -332,7 +332,7 @@ function RunesSection({ champName, runes, totalGames, runeTree, runeIconById }) 
         })}
       </div>
 
-      <div style={{ display: 'flex', alignItems: 'stretch' }}>
+      <div className="phone-stack">
         <RuneTreeColumn style={primary} picks={primaryPicks} keystone flex={1.25} />
         <VLine />
         <RuneTreeColumn style={secondary} picks={secondaryPicks} flex={1} />
@@ -426,10 +426,10 @@ function SpellsSection({ champName, spells, spellMeta, totalGames }) {
   return (
     <Section title={`${champName} 소환사 주문`} bodyPad="6px 16px">
       {!spells?.length ? <Empty /> : (
-        <div style={{ display: 'flex' }}>
+        <div className="phone-stack">
           {spells.slice(0, 2).map((s, i) => (
-            <div key={i} style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 12,
-              padding: '12px 14px', borderLeft: i > 0 ? `1px solid ${C.line}` : 'none' }}>
+            <div key={i} className={i > 0 ? 'split-next' : undefined} style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 12,
+              padding: '12px 14px', borderColor: C.line }}>
               <span style={{ display: 'flex', gap: 4 }}>
                 <SpellIcon id={s.spell1} spellMeta={spellMeta} />
                 <SpellIcon id={s.spell2} spellMeta={spellMeta} />
@@ -522,8 +522,8 @@ function LevelBadge({ letter }) {
 function ItemSection({ champName, startingItems, boots, coreItems, itemMeta, totalGames }) {
   return (
     <Section title={`${champName} 아이템 빌드`}>
-      <div style={{ display: 'flex' }}>
-        <div style={{ flex: 1, paddingRight: 16 }}>
+      <div className="phone-stack">
+        <div className="starting-items" style={{ flex: 1 }}>
           <SubLabel>시작 아이템</SubLabel>
           {!startingItems?.length ? <Empty /> : startingItems.map((b, i) => (
             <ItemStatRow key={i} first={i === 0} freq={totalGames > 0 ? b.games / totalGames : 0}
@@ -532,7 +532,7 @@ function ItemSection({ champName, startingItems, boots, coreItems, itemMeta, tot
             </ItemStatRow>
           ))}
         </div>
-        <div style={{ flex: 1, paddingLeft: 16, borderLeft: `1px solid ${C.line}` }}>
+        <div className="split-next boots" style={{ flex: 1, borderColor: C.line }}>
           <SubLabel>신발</SubLabel>
           {!boots?.length ? <Empty /> : boots.map((b, i) => (
             <ItemStatRow key={i} first={i === 0} freq={totalGames > 0 ? b.games / totalGames : 0}
@@ -568,7 +568,7 @@ function ItemSection({ champName, startingItems, boots, coreItems, itemMeta, tot
 
 function ItemIcons({ ids, itemMeta }) {
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+    <div className="item-icons" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
       {ids.map((id, k) => <ItemImg key={k} id={id} itemMeta={itemMeta} size={32} />)}
     </div>
   );
@@ -586,9 +586,9 @@ function ItemImg({ id, itemMeta, size }) {
 
 function ItemStatRow({ children, freq, games, winRate, first }) {
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '9px 0',
+    <div className="item-stat-row" style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '9px 0',
       borderTop: first ? 'none' : `1px solid ${C.line}` }}>
-      <div style={{ flex: 1, minWidth: 0 }}>{children}</div>
+      <div className="item-stat-icons">{children}</div>
       <FreqGames freq={freq} games={games} style={{ width: 96 }} />
       <WinPct value={winRate} style={{ width: 56, textAlign: 'right' }} />
     </div>
@@ -650,7 +650,7 @@ function SubLabel({ children }) {
 }
 
 function VLine() {
-  return <span style={{ width: 1, background: C.line, margin: '0 6px', alignSelf: 'stretch' }} />;
+  return <span className="rune-divider" style={{ background: C.line }} />;
 }
 
 function Chevron() {

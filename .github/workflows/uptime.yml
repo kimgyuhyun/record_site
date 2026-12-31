@@ -36,27 +36,43 @@ jobs:
         id: probe
         run: |
           url="https://kdagg.kozow.com"
+          # 상태 코드만 보면 200 뒤에 전송이 끊기거나 엉뚱한 본문이 와도 통과하므로 셋을 함께 본다.
+          # 받은 본문은 비교에만 쓰고 로그나 출력 변수로 내보내지 않는다.
+          probe(){   # <이름> <경로> <본문에 있어야 할 문자열> — 실패하면 failed 에 이름과 이유를 더한다
+            local out code reason rc=0
+            out=$(curl -fsS -w '\n%{http_code}' --max-time 15 "$url$2") || rc=$?
+            code=${out##*$'\n'}
+            case "$rc:$code" in
+              0:200) if [[ "${out%$'\n'*}" == *"$3"* ]]; then return 0; fi
+                     reason="HTTP 200, 본문이 다름" ;;
+              0:*|22:*) reason="HTTP $code" ;;
+              *) reason="전송 실패, HTTP $code, curl $rc" ;;
+            esac
+            failed="${failed:+$failed, }$1($reason)"
+          }
           # 3회까지 재시도한다. 1회 실패로 알리면 순간적인 네트워크 요동에도 경보가 울리고,
           # 그런 경보는 곧 무시된다(PLATFORM 9절).
           for i in 1 2 3; do
-            code=$(curl -fsS -o /dev/null -w '%{http_code}' --max-time 15 "$url" || true)
-            echo "attempt $i: $code"
-            if [ "$code" = "200" ]; then
+            failed=""
+            probe 화면 / 'id="root"'
+            probe API '/api/champion-tips?championId=1&sort=recent&size=1' '"tips":'
+            echo "attempt $i: ${failed:-ok}"
+            if [ -z "$failed" ]; then
               echo "ok=true" >> "$GITHUB_OUTPUT"
               exit 0
             fi
             # if 로 쓴다: `[ ... ] && sleep` 은 마지막 회차에 거짓이 되고, 러너의
-            # 기본 셸이 bash -e 라 그 자리에서 스텝이 끝나 last_code 를 못 남긴다.
+            # 기본 셸이 bash -e 라 그 자리에서 스텝이 끝나 failed 를 못 남긴다.
             if [ "$i" -lt 3 ]; then sleep 20; fi
           done
-          echo "last_code=$code" >> "$GITHUB_OUTPUT"
+          echo "failed=$failed" >> "$GITHUB_OUTPUT"
           exit 1
 
       - name: Notify on failure
         if: failure()
         env:
           WEBHOOK: ${{ secrets.ALERT_WEBHOOK_URL }}
-          LAST_CODE: ${{ steps.probe.outputs.last_code }}
+          FAILED: ${{ steps.probe.outputs.failed }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           # 웹훅이 없으면 잡 실패로만 남긴다 — 알림 실패가 모니터 자체를 가리지 않게.
@@ -70,7 +86,7 @@ jobs:
           # printf 로 조립하면 모든 줄이 블록 안에 들여쓰기된 채로 남는다.
           body=$(printf '%s\n' \
             "**[record_site] 외부 접근 실패**" \
-            "https://kdagg.kozow.com 이 3회 연속 200 이 아닙니다 (마지막 응답: ${LAST_CODE:-none})." \
+            "https://kdagg.kozow.com 확인이 3회 연속 실패했습니다 (마지막 실패: ${FAILED:-none})." \
             "서버 안 워치독이 조용하다면 호스트 자체가 죽었을 수 있습니다." \
             "실행 로그: $RUN_URL")
           # --arg 로 넘겨 따옴표·개행이 섞여도 JSON 이 깨지지 않게 한다.

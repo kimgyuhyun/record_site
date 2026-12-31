@@ -29,8 +29,8 @@ PLATFORM 0절의 항목이다. 규칙이 이 값에 따라 갈리므로 비워�
 | 결제 형태 | 없음 |
 | Runner 위치 | GitHub 호스팅만. CD 는 `ubuntu-latest` 러너가 SSH 로 서버에 붙어 `scripts/deploy.sh` 를 실행한다(`DEPLOY_SSH_KEY`, 호스트키 핀 `DEPLOY_KNOWN_HOSTS`). `.env` 는 서버가 커밋된 `.env.enc`(SOPS+age)를 배포 때 복호화해 만든다. 복호화 키는 서버와 Bitwarden 에만 있고 러너에는 없다 |
 | 엣지 프록시 | 있음. 별도 저장소 `server-infra` 의 Caddy(`edge-caddy`)가 80/443 과 TLS 를 맡고, internal 망 `edge`(10.250.0.0/24)로 `lol-nginx` 에 넘긴다. `lol-nginx` 는 그 대역에서 온 `X-Forwarded-For` 로만 실제 IP 를 복원하고(Caddy 가 클라이언트 값을 버리고 덮어쓴다), 백엔드는 계속 `X-Real-IP` 만 신뢰한다. 속도 제한 키도 복원된 IP 다 |
-| 실사용자와 개인정보 | 없음(혼자 쓰는 수준, 계정 없음). 저장 항목: 팁 작성자 닉네임·본문·비밀번호 해시(`ChampionTip`), 추천·신고자 IP 를 솔트로 해시한 식별자(`ChampionTipInteraction.actorKey`), Riot 공개 게임 데이터(소환사 Riot ID·PUUID, 매치 참가자) |
-| Redis 역할 | 캐시 + 전적 갱신 작업 큐(Redis List). 영속화 꺼짐(`--save ""`), 재시작하면 대기 중인 갱신 요청이 사라진다. 한 인스턴스에 `allkeys-lru` 라 메모리가 차면 큐 키도 쫓겨난다(ARCHITECTURE 10절은 큐가 있는 인스턴스에 noeviction 을 요구한다) |
+| 실사용자와 개인정보 | 없음(혼자 쓰는 수준, 계정 없음). 저장 항목: 팁 작성자 닉네임·본문·비밀번호 해시(`ChampionTip`), 추천·신고자 IP 를 솔트로 해시한 식별자(`ChampionTipInteraction.actorKey`), 팁 수정·삭제 요청자의 같은 식별자(Redis 의 시도 횟수 키, 최대 1시간), Riot 공개 게임 데이터(소환사 Riot ID·PUUID, 매치 참가자) |
+| Redis 역할 | 캐시 + 전적 갱신 작업 큐(Redis List) + 팁 비밀번호 시도 횟수 제한(글·요청자 해시마다 1시간). 영속화 꺼짐(`--save ""`), 재시작하면 대기 중인 갱신 요청과 시도 횟수가 사라진다. 시도 횟수 제한은 Redis 에 닿지 못하면 통과시키고 경고 로그를 남긴다(그동안은 nginx 의 IP 별 제한만 남는다). 한 인스턴스에 `allkeys-lru` 라 메모리가 차면 큐 키와 시도 횟수도 쫓겨난다(ARCHITECTURE 10절은 큐가 있는 인스턴스에 noeviction 을 요구한다) |
 | DB 엔진 | MySQL 8 (InnoDB) |
 | 메시지 브로커 | Redis 작업 큐. ARCHITECTURE 13절 중 소비자 멱등, 커밋 후 발행, 재시도 횟수 제한만 적용한다 |
 | 환경 구성 | 로컬 + 프로덕션. 검증 환경 없음 |
@@ -77,7 +77,7 @@ PLATFORM 0절의 항목이다. 규칙이 이 값에 따라 갈리므로 비워�
 - 단일 파일 bind mount 는 inode 로 고정된다. CD 의 `git checkout -f` 가 파일을 새 inode 로 갈아끼우면 컨테이너는 삭제된 옛 파일을 계속 읽는다(`nginx -s reload` 도 소용없다). 그래서 `deploy.sh` 가 내용 해시를 `NGINX_CONF_SHA`/`MONITORING_CONF_SHA`/`EGRESS_CONF_SHA` 로 주입해 컨테이너를 재생성시킨다 — **단일 파일 마운트를 새로 추가하면 그 파일도 해시 대상에 넣어야 한다**
 - 해시 계산에 들어가는 파일 목록은 순서를 고정한다. 와일드카드로 순서가 흔들리면 내용이 같아도 매 배포마다 재생성된다
 - 오버레이를 새로 만들면 `deploy.sh` 의 `COMPOSE` 배열에 반드시 추가한다. 빠지면 반영이 안 되는 정도가 아니라 `--remove-orphans` 가 그 컨테이너를 지운다
-- nginx 는 upstream 호스트명을 기동 시 1회만 IP 로 해석한다. 배포로 backend/frontend 가 재생성되면 옛 IP 를 붙들어 502 가 난다 — `deploy.sh` 가 up 직후 `lol-nginx` 를 재시작해서 푼다. health 체크는 backend 직결이라 이 고장을 못 잡는다
+- nginx 는 upstream 호스트명을 기동 시 1회만 IP 로 해석한다. 배포로 backend/frontend 가 재생성되면 옛 IP 를 붙들어 502 가 난다 — `deploy.sh` 가 up 직후 `lol-nginx` 를 재시작해서 푼다. health 체크는 backend 직결이라 이 고장을 못 잡으므로, `deploy.sh` 가 nginx 를 거친 화면과 API 도 따로 확인한다
 - 클라이언트 IP 는 `X-Real-IP` 만 신뢰한다. `X-Forwarded-For` 는 nginx 가 클라이언트가 보낸 값 뒤에 덧붙이는 방식이라 위조된 앞쪽 값을 그대로 읽게 된다
 - `lol-nginx` 가 보는 접속 주소는 Caddy 다. `nginx/default.conf` 의 `set_real_ip_from`(edge 대역)이 빠지거나 대역이 server-infra 와 어긋나면 모든 요청이 Caddy IP 하나로 수렴한다 — 속도 제한이 서비스 전체 총량이 되고, 팁 추천·신고가 전원 한 사람으로 묶인다. 에러는 나지 않는다
 - `edge` 망은 server-infra 가 만드는 external 망이다. 서버에 server-infra 가 먼저 떠 있지 않으면(최소 `docker compose up --no-start`) 배포가 compose 단계에서 실패한다

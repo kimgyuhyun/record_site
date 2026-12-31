@@ -57,7 +57,7 @@ export default function ChampionAnalysisPage() {
   }, [rows, position, search, championNameById]);
 
   return (
-    <div style={{ maxWidth: 1100, margin: '0 auto', padding: '20px 20px 48px' }}>
+    <div className="champion-analysis-page" style={{ maxWidth: 1100, margin: '0 auto', padding: '20px 20px 48px' }}>
       <h1 style={{ color: '#e8edf4', fontSize: 20, fontWeight: 800, margin: '0 0 4px' }}>
         챔피언 분석
       </h1>
@@ -81,15 +81,16 @@ export default function ChampionAnalysisPage() {
         />
       </div>
 
-      <div style={cardStyle}>
+      <p className="scroll-hint">표를 옆으로 밀면 더 볼 수 있습니다</p>
+      <div className="data-table" style={cardStyle}>
         <Row header>
-          <Cell w={48} align="center">#</Cell>
-          <Cell flex>챔피언</Cell>
-          <Cell w={80} align="center">포지션</Cell>
-          <Cell w={70} align="center">티어</Cell>
-          <Cell w={80} align="right">승률</Cell>
-          <Cell w={80} align="right">픽률</Cell>
-          <Cell w={90} align="right">게임</Cell>
+          <Cell className="col-rank" align="center">#</Cell>
+          <Cell className="col-name">챔피언</Cell>
+          <Cell className="champion-position" align="center">포지션</Cell>
+          <Cell className="champion-tier" align="center">티어</Cell>
+          <Cell className="champion-win-rate" align="right">승률</Cell>
+          <Cell className="champion-pick-rate" align="right">픽률</Cell>
+          <Cell className="champion-games" align="right">게임</Cell>
         </Row>
 
         {isError && <StatusRow>통계를 불러오지 못했습니다.</StatusRow>}
@@ -108,35 +109,35 @@ export default function ChampionAnalysisPage() {
           const tier = TIER_STYLE[row.tier] ?? TIER_STYLE['4'];
           return (
             <Row key={row.championId} onClick={() => navigate(`/champions/${row.championId}`)}>
-              <Cell w={48} align="center">
+              <Cell className="col-rank" align="center">
                 <span style={{ color: i < 3 ? '#5383e8' : '#5a6b7e', fontWeight: 700, fontSize: 13 }}>{i + 1}</span>
               </Cell>
-              <Cell flex>
+              <Cell className="col-name">
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
                   {key && <img src={imgChampion(key)} alt={name} width={32} height={32}
                     style={{ borderRadius: 6, background: '#0d1520', flexShrink: 0 }} />}
-                  <span style={{ color: '#dbe2ea', fontSize: 13.5, fontWeight: 600,
-                    overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{name}</span>
+                  <span className="wrapping-name" style={{ color: '#dbe2ea', fontSize: 13.5, fontWeight: 600,
+                    overflow: 'hidden', textOverflow: 'ellipsis' }}>{name}</span>
                 </div>
               </Cell>
-              <Cell w={80} align="center">
+              <Cell className="champion-position" align="center">
                 <span style={{ color: '#8899aa', fontSize: 12.5 }}>
                   {POSITION_LABEL[row.position] ?? '-'}
                 </span>
               </Cell>
-              <Cell w={70} align="center">
+              <Cell className="champion-tier" align="center">
                 <span style={{
                   fontSize: 11, fontWeight: 700, color: tier.fg, background: tier.bg,
                   padding: '3px 9px', borderRadius: 4, display: 'inline-block', minWidth: 30,
                 }}>{row.tier === 'OP' ? 'OP' : row.tier}</span>
               </Cell>
-              <Cell w={80} align="right">
+              <Cell className="champion-win-rate" align="right">
                 <span style={{ color: '#dbe2ea', fontSize: 13 }}>{row.winRate.toFixed(1)}%</span>
               </Cell>
-              <Cell w={80} align="right">
+              <Cell className="champion-pick-rate" align="right">
                 <span style={{ color: '#aeb9c7', fontSize: 13 }}>{row.pickRate.toFixed(1)}%</span>
               </Cell>
-              <Cell w={90} align="right">
+              <Cell className="champion-games" align="right">
                 <span style={{ color: '#8899aa', fontSize: 12.5 }}>{row.games.toLocaleString()}</span>
               </Cell>
             </Row>
@@ -149,7 +150,7 @@ export default function ChampionAnalysisPage() {
 
 function FilterGroup({ items, activeKey, onSelect }) {
   return (
-    <div style={{ display: 'flex', gap: 4 }}>
+    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
       {items.map(item => {
         const active = item.key === activeKey;
         return (
@@ -168,9 +169,9 @@ function FilterGroup({ items, activeKey, onSelect }) {
 
 function Row({ children, header, onClick }) {
   return (
-    <div onClick={onClick} style={{
-      display: 'flex', alignItems: 'center', gap: 8,
-      padding: header ? '10px 16px' : '8px 16px',
+    <div onClick={onClick} className={header ? 'data-row data-row-head' : 'data-row'} style={{
+      display: 'flex', alignItems: 'center',
+      paddingBlock: header ? 10 : 8,
       borderBottom: '1px solid #1a2433',
       background: header ? '#101826' : 'transparent',
       cursor: onClick ? 'pointer' : 'default',
@@ -180,10 +181,10 @@ function Row({ children, header, onClick }) {
   );
 }
 
-function Cell({ children, w, flex, align = 'left' }) {
+function Cell({ children, className, align = 'left' }) {
   return (
-    <div style={{
-      width: flex ? undefined : w, flex: flex ? 1 : undefined, minWidth: 0,
+    <div className={className} style={{
+      minWidth: 0,
       textAlign: align, color: '#5a6b7e', fontSize: 12, fontWeight: 600,
     }}>
       {children}
@@ -203,5 +204,4 @@ const cardStyle = {
   background: '#151d2e',
   border: '1px solid #1f2a3a',
   borderRadius: 8,
-  overflow: 'hidden',
 };

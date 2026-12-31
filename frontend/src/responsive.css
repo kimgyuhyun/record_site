@@ -1,0 +1,396 @@
+/*
+ * 화면 폭에 따라 배치가 바뀌는 요소의 스타일.
+ *  - 컴포넌트는 인라인 스타일을 쓰지만 인라인에는 미디어 쿼리를 쓸 수 없고 인라인 값이 항상 이긴다.
+ *    그래서 폭에 따라 바뀌는 속성만 인라인에서 빼서 여기에 둔다.
+ *  - 기준 폭은 둘이다: 1023px 이하(태블릿), 767px 이하(휴대폰).
+ *  - 글자가 넓은 표는 최소 폭을 주고 표 안쪽만 옆으로 민다. 페이지 전체는 옆으로 밀리지 않아야 한다.
+ */
+:root {
+  --header-height: 52px;
+}
+
+/* ── 상단 ── */
+.site-header {
+  display: flex;
+  gap: 12px;
+  height: var(--header-height);
+  padding: 0 20px;
+}
+.site-header-region select {
+  height: 34px;
+}
+.site-header-search {
+  flex: 1;
+  max-width: 480px;
+}
+.site-header-search-box,
+.site-header-search-box button {
+  height: 36px;
+}
+
+/* ── 홈 ── */
+.home-columns {
+  align-items: flex-start;
+}
+.home-sidebar {
+  width: 310px;
+}
+.major-champion-stat {
+  width: 52px;
+}
+
+/* ── 공통 ── */
+.wrapping-name {
+  white-space: nowrap;
+}
+.phone-stack {
+  display: flex;
+}
+.scroll-hint {
+  display: none;
+  margin: 0;
+  padding: 6px 0;
+  color: #8899aa;
+  font-size: 12px;
+  text-align: center;
+}
+
+/* ── 랭킹 · 챔피언 분석 표 ── */
+.data-table {
+  overflow: hidden;
+}
+.data-row {
+  gap: 8px;
+  padding-inline: 16px;
+}
+.col-name { flex: 1; }
+.ranking-page .col-rank { width: 56px; }
+.ranking-tier { width: 120px; }
+.ranking-lp { width: 80px; }
+.ranking-win-rate { width: 150px; }
+.ranking-most { width: 180px; }
+.champion-analysis-page .col-rank { width: 48px; }
+.champion-position,
+.champion-win-rate,
+.champion-pick-rate { width: 80px; }
+.champion-tier { width: 70px; }
+.champion-games { width: 90px; }
+
+/* ── 소환사 화면 ── */
+.match-filter-dropdown {
+  position: relative;
+}
+.recent-summary {
+  display: flex;
+}
+.recent-summary-part {
+  flex: 1 1 0;
+  min-width: 0;
+  padding-right: 20px;
+}
+.recent-summary-part:last-child {
+  padding-right: 0;
+}
+.recent-summary-part + .recent-summary-part {
+  border-left: 1px solid #1a2535;
+  padding-left: 24px;
+}
+
+/* ── 경기 카드: 요약 행 ── */
+.match-row-spacer {
+  flex: 1;
+  min-width: 16px;
+}
+.match-row-player-name {
+  max-width: 66px;
+}
+.match-row-toggle {
+  /* 요약 행 패딩 상쇄 → 카드 우측 끝까지 채움 */
+  margin: -10px -14px -10px 0;
+}
+
+/* ── 경기 카드: 상세 표 ── */
+.match-detail {
+  min-width: 820px;
+  overflow-x: auto;
+}
+.match-grid {
+  display: grid;
+  grid-template-columns: 1fr 120px 175px 60px 72px 242px;
+}
+.team-total {
+  width: 80px;
+}
+.team-bar {
+  height: 22px;
+}
+
+/* ── 타임라인 ── */
+.timeline-map {
+  --map-size: 380px;
+  width: var(--map-size);
+  height: var(--map-size);
+}
+.timeline-feed {
+  flex: 1;
+  min-width: 300px;
+}
+
+/* ── 챔피언 상세 ── */
+.rune-divider {
+  width: 1px;
+  margin: 0 6px;
+}
+.split-next {
+  border-left-width: 1px;
+  border-left-style: solid;
+}
+.starting-items { padding-right: 16px; }
+.boots { padding-left: 16px; }
+.item-stat-icons {
+  flex: 1;
+  min-width: 0;
+}
+.tip-submit { width: 80px; }
+.tip-action { padding: 2px 8px; }
+
+@media (max-width: 1023px) {
+  /* 손가락으로 누를 수 있는 크기 */
+  .small-button,
+  .tip-action {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 28px;
+    min-height: 32px;
+  }
+  .tip-action { padding: 2px 10px; }
+  .timeline-check,
+  .timeline-slider { min-height: 32px; }
+  .timeline-close {
+    width: 40px;
+    height: 40px;
+  }
+  .player-link { line-height: 24px; }
+  .site-header-search-box input {
+    align-self: stretch;
+    min-width: 0;
+  }
+
+  .wrapping-name {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .ranking-page .col-rank { width: 44px; }
+  .ranking-tier { width: 104px; }
+  .ranking-lp { width: 56px; }
+  .ranking-win-rate { width: 140px; }
+  .ranking-most { width: 146px; }
+
+  /* 첫 줄: 결과 · 챔피언 · 펼치기 버튼 / 다음 줄: 아이템 · 참가자 */
+  .match-row { flex-wrap: wrap; }
+  .match-row-toggle {
+    order: 1;
+    margin: -10px -14px 0 auto;
+  }
+  .match-row-spacer {
+    order: 2;
+    flex: 0 0 100%;
+    margin-top: -10px;
+  }
+  .match-row-items,
+  .match-row-players { order: 3; }
+
+  .match-detail {
+    min-width: 0;
+    overflow-x: visible;
+    container: match-detail / inline-size;
+  }
+  .match-table-scroll { overflow-x: auto; }
+  .match-table-scroll > * { min-width: 854px; }
+  .match-grid { grid-template-columns: minmax(210px, 1fr) 104px 150px 52px 64px 242px; }
+
+  .item-stat-row {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  .item-stat-icons {
+    flex: 1 0 auto;
+    max-width: 100%;
+  }
+  .item-icons { flex-wrap: wrap; }
+}
+
+/* 표가 실제로 넘칠 때만 안내를 보인다. 값은 각 표의 최소 폭이다. */
+@container match-detail (max-width: 853px) {
+  .scroll-hint { display: block; }
+}
+@container ranking (max-width: 585px) {
+  .scroll-hint { display: block; }
+}
+@container champion-analysis (max-width: 437px) {
+  .scroll-hint { display: block; }
+}
+
+@media (max-width: 767px) {
+  :root {
+    --header-height: 100px;
+  }
+
+  /* 첫 줄: 로고 · 메뉴 / 둘째 줄: 지역 · 검색 */
+  .site-header {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-content: center;
+    gap: 8px;
+    padding: 0 16px;
+  }
+  .site-header-nav { grid-area: 1 / 2; }
+  .site-header-nav button { min-height: 40px; }
+  .site-header-region { grid-area: 2 / 1; }
+  .site-header-region select {
+    width: 100%;
+    height: 40px;
+  }
+  .site-header-search {
+    grid-area: 2 / 2;
+    max-width: none;
+  }
+  .site-header-search-box,
+  .site-header-search-box button { height: 40px; }
+
+  .home-columns {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .home-sidebar { width: auto; }
+  .major-champion-stat { width: 44px; }
+
+  .phone-stack { flex-direction: column; }
+
+  /* 순위와 이름은 왼쪽에 붙여 두고 나머지 칸만 옆으로 민다 */
+  .ranking-page { container: ranking / inline-size; }
+  .champion-analysis-page { container: champion-analysis / inline-size; }
+  .data-table { overflow-x: auto; }
+  .data-row {
+    gap: 0;
+    padding-inline: 0;
+  }
+  .ranking-page .data-row { min-width: 584px; }
+  .champion-analysis-page .data-row { min-width: 436px; }
+  .data-row > * {
+    flex-shrink: 0;
+    padding-inline: 4px;
+  }
+  .data-row > .col-rank,
+  .data-row > .col-name {
+    position: sticky;
+    z-index: 1;
+    align-self: stretch;
+    display: flex;
+    align-items: center;
+    background: #151d2e;
+  }
+  .data-row > .col-rank {
+    left: 0;
+    width: 40px;
+    justify-content: center;
+  }
+  .data-row > .col-name {
+    left: 40px;
+    flex: 1 0 140px;
+  }
+  .champion-analysis-page .data-row > .col-name { flex-basis: 120px; }
+  .data-row-head > .col-rank,
+  .data-row-head > .col-name { background: #101826; }
+  .ranking-tier { width: 104px; }
+  .ranking-lp { width: 52px; }
+  .ranking-win-rate { width: 92px; }
+  .ranking-most { width: 156px; }
+  .champion-position { width: 52px; }
+  .champion-tier { width: 44px; }
+  .champion-win-rate,
+  .champion-pick-rate { width: 58px; }
+  .champion-games { width: 64px; }
+
+  .summoner-name { overflow-wrap: anywhere; }
+  .match-filter-bar {
+    position: relative;
+    flex-wrap: wrap;
+  }
+  .match-filter-dropdown { position: static; }
+  .recent-summary { flex-direction: column; }
+  .recent-summary-part { padding-right: 0; }
+  .recent-summary-part + .recent-summary-part {
+    margin-top: 16px;
+    border-left: none;
+    border-top: 1px solid #1a2535;
+    padding: 16px 0 0;
+  }
+
+  .match-row-kda,
+  .match-row-stats { order: 3; }
+  .match-row-players {
+    flex: 1 0 100%;
+    min-width: 0;
+  }
+  .match-row-team {
+    flex: 1;
+    min-width: 0;
+  }
+  .match-row-player-name { max-width: none; }
+
+  .team-objectives { flex-direction: column; }
+  .team-objectives-line { display: none; }
+  .team-total { width: 58px; }
+  /* 이름표를 막대 위로 올려 두 막대의 비율이 그대로 보이게 한다. 10px 은 상대 막대의 최소 폭 */
+  .team-bar {
+    height: auto;
+    flex-wrap: wrap;
+  }
+  .team-bar-label {
+    order: -1;
+    flex-basis: 100%;
+    justify-content: center;
+  }
+  .team-bar-win {
+    max-width: calc(100% - 10px);
+    height: 22px;
+  }
+
+  .timeline-map {
+    /* 모달 폭(94vw)에서 테두리·안쪽 여백·스크롤바를 뺀 만큼 */
+    --map-size: min(380px, calc(94vw - 40px));
+  }
+  .timeline-feed {
+    flex-basis: 100%;
+    min-width: 0;
+  }
+
+  .champion-head { flex-wrap: wrap; }
+  .champion-head-stats {
+    flex: 0 0 100%;
+    justify-content: center;
+  }
+  .rune-divider {
+    width: auto;
+    height: 1px;
+    margin: 14px 0;
+  }
+  .split-next {
+    border-left-width: 0;
+    border-top-width: 1px;
+    border-top-style: solid;
+  }
+  .starting-items { padding-right: 0; }
+  .boots {
+    margin-top: 12px;
+    padding: 12px 0 0;
+  }
+  .tip-input { min-width: 0; }
+  .tip-submit {
+    width: 100%;
+    height: 44px;
+  }
+}

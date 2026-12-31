@@ -32,9 +32,9 @@ export default function MajorChampions({ championKeyById = {}, championNameById 
       <div style={{ ...rowStyle, borderBottom: '1px solid #1a2433', cursor: 'default' }}>
         <span style={rankColStyle}>#</span>
         <span style={{ flex: 1, color: '#5a6b7e', fontSize: 11, fontWeight: 600 }}>챔피언</span>
-        <span style={headColStyle}>승률</span>
-        <span style={headColStyle}>픽률</span>
-        <span style={headColStyle}>밴율</span>
+        <span className="major-champion-stat" style={headColStyle}>승률</span>
+        <span className="major-champion-stat" style={headColStyle}>픽률</span>
+        <span className="major-champion-stat" style={headColStyle}>밴율</span>
       </div>
 
       {isError && <StatusText>통계를 불러오지 못했습니다.</StatusText>}
@@ -56,12 +56,12 @@ export default function MajorChampions({ championKeyById = {}, championNameById 
                     style={{ borderRadius: 5, background: '#0d1520', flexShrink: 0 }} />
                 </HoverTip>
               )}
-              <span style={{ color: '#cdd6e2', fontSize: 12.5, overflow: 'hidden',
-                textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{name}</span>
+              <span className="wrapping-name" style={{ color: '#cdd6e2', fontSize: 12.5, overflow: 'hidden',
+                textOverflow: 'ellipsis' }}>{name}</span>
             </div>
-            <span style={{ ...pctColStyle, color: '#dbe2ea' }}>{row.winRate.toFixed(1)}%</span>
-            <span style={{ ...pctColStyle, color: '#aeb9c7' }}>{row.pickRate.toFixed(1)}%</span>
-            <span style={{ ...pctColStyle, color: '#aeb9c7' }}>{row.banRate.toFixed(1)}%</span>
+            <span className="major-champion-stat" style={{ ...pctColStyle, color: '#dbe2ea' }}>{row.winRate.toFixed(1)}%</span>
+            <span className="major-champion-stat" style={{ ...pctColStyle, color: '#aeb9c7' }}>{row.pickRate.toFixed(1)}%</span>
+            <span className="major-champion-stat" style={{ ...pctColStyle, color: '#aeb9c7' }}>{row.banRate.toFixed(1)}%</span>
           </div>
         );
       })}
@@ -95,5 +95,5 @@ const rowStyle = {
 };
 
 const rankColStyle = { width: 16, color: '#5a6b7e', fontSize: 11, fontWeight: 700, textAlign: 'center', flexShrink: 0 };
-const headColStyle = { width: 52, color: '#5a6b7e', fontSize: 11, fontWeight: 600, textAlign: 'right', flexShrink: 0 };
-const pctColStyle = { width: 52, fontSize: 12, fontWeight: 600, textAlign: 'right', flexShrink: 0, fontVariantNumeric: 'tabular-nums' };
+const headColStyle = { color: '#5a6b7e', fontSize: 11, fontWeight: 600, textAlign: 'right', flexShrink: 0 };
+const pctColStyle = { fontSize: 12, fontWeight: 600, textAlign: 'right', flexShrink: 0, fontVariantNumeric: 'tabular-nums' };
