@@ -20,6 +20,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 // 챔피언 운영 팁(코멘트)의 작성/조회/추천·비추천/신고. 로그인 없이 닉네임으로 남기며 대댓글은 없다.
 @Service
@@ -37,6 +38,8 @@ public class ChampionTipService {
     private final ChampionTipRepository championTipRepository;
     private final ChampionTipInteractionRepository interactionRepository;
     private final TipPasswordEncoder passwordEncoder;
+    private final TipPasswordAttemptLimiter passwordAttemptLimiter;
+    private final TransactionTemplate transactionTemplate;
 
     @Transactional(readOnly = true)
     public ChampionTipPageResponse getTips(int championId, String sort, String language,
@@ -73,23 +76,28 @@ public class ChampionTipService {
         return ChampionTipResponse.from(championTipRepository.save(tip));
     }
 
-    @Transactional
-    public ChampionTipResponse updateTip(Long tipId, ChampionTipUpdateRequest request) {
-        ChampionTip tip = findOrThrow(tipId);
-        if (request.password() == null || !passwordEncoder.matches(request.password(), tip.getPasswordHash())) {
-            throw new TipPasswordMismatchException();
-        }
-        tip.editContent(require(request.content(), "팁 내용", CONTENT_MAX));
-        return ChampionTipResponse.from(tip); // @Transactional 변경 감지로 저장됨
+    // 비밀번호 확인은 Redis 응답을 기다릴 수 있어 DB 트랜잭션을 열기 전에 끝낸다.
+    public ChampionTipResponse updateTip(Long tipId, ChampionTipUpdateRequest request, String actorKey) {
+        verifyPassword(tipId, request.password(), actorKey);
+        return transactionTemplate.execute(status -> {
+            ChampionTip tip = findOrThrow(tipId);
+            tip.editContent(require(request.content(), "팁 내용", CONTENT_MAX));
+            return ChampionTipResponse.from(tip); // 변경 감지로 저장됨
+        });
     }
 
-    @Transactional
-    public void deleteTip(Long tipId, String password) {
-        ChampionTip tip = findOrThrow(tipId);
-        if (password == null || !passwordEncoder.matches(password, tip.getPasswordHash())) {
+    public void deleteTip(Long tipId, String password, String actorKey) {
+        verifyPassword(tipId, password, actorKey);
+        championTipRepository.deleteById(tipId);
+    }
+
+    private void verifyPassword(Long tipId, String password, String actorKey) {
+        String passwordHash = findOrThrow(tipId).getPasswordHash();
+        boolean matched = passwordAttemptLimiter.matches(tipId, actorKey,
+                () -> password != null && passwordEncoder.matches(password, passwordHash));
+        if (!matched) {
             throw new TipPasswordMismatchException();
         }
-        championTipRepository.delete(tip);
     }
 
     // 1인 1회 제약은 같은 사람의 중복만 막는다. 서로 다른 사람이 동시에 누르는 경합은 따로 막아야 한다 —

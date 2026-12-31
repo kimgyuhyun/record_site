@@ -5,6 +5,7 @@ import com.recordsite.backend.repository.ChampionTipInteractionRepository;
 import com.recordsite.backend.repository.ChampionTipRepository;
 import com.recordsite.backend.dto.ChampionTipCreateRequest;
 import com.recordsite.backend.service.ChampionTipService;
+import com.recordsite.backend.service.TipPasswordAttemptLimiter;
 import com.recordsite.backend.support.TipActorKeyResolver;
 import com.recordsite.backend.support.TipPasswordEncoder;
 import org.junit.jupiter.api.DisplayName;
@@ -15,6 +16,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -52,7 +54,8 @@ class ChampionTipControllerTest {
     @DisplayName("서비스도 저장 전에 언어 길이를 검증한다")
     void serviceRejectsLongLanguage() {
         ChampionTipService real = new ChampionTipService(
-                mock(ChampionTipRepository.class), mock(ChampionTipInteractionRepository.class), new TipPasswordEncoder());
+                mock(ChampionTipRepository.class), mock(ChampionTipInteractionRepository.class), new TipPasswordEncoder(),
+                mock(TipPasswordAttemptLimiter.class), mock(TransactionTemplate.class));
 
         assertThatThrownBy(() -> real.createTip(
                 new ChampionTipCreateRequest(1, "nick", "content", "1234", "a".repeat(21))))

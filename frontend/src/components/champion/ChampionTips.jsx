@@ -180,7 +180,7 @@ export default function ChampionTips({ championId, championName }) {
       setTips(prev => prev.filter(t => t.id !== tip.id));
       setTotal(t => Math.max(0, t - 1));
     } catch (e) {
-      alert(e?.response?.status === 403 ? '비밀번호가 일치하지 않습니다.' : '삭제에 실패했습니다.');
+      alert(e?.response?.data?.message || '삭제에 실패했습니다.');
     }
   };
 
@@ -203,7 +203,7 @@ export default function ChampionTips({ championId, championName }) {
       setTips(prev => prev.map(t => (t.id === tip.id ? { ...t, content: res.data.content } : t)));
       cancelEdit();
     } catch (e) {
-      alert(e?.response?.status === 403 ? '비밀번호가 일치하지 않습니다.' : '수정에 실패했습니다.');
+      alert(e?.response?.data?.message || '수정에 실패했습니다.');
     }
   };
 

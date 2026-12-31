@@ -78,6 +78,11 @@ public class GlobalExceptionHandler {
         return response(HttpStatus.FORBIDDEN, "TIP_PASSWORD_MISMATCH", ex.getMessage());
     }
 
+    @ExceptionHandler(TipPasswordAttemptsExceededException.class)
+    public ResponseEntity<ErrorResponse> handlePasswordAttemptsExceeded(TipPasswordAttemptsExceededException ex) {
+        return response(HttpStatus.TOO_MANY_REQUESTS, "TIP_PASSWORD_ATTEMPTS_EXCEEDED", ex.getMessage());
+    }
+
     @ExceptionHandler(InvalidTipRequestException.class)
     public ResponseEntity<ErrorResponse> handleInvalidTipRequest(InvalidTipRequestException ex) {
         return response(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", ex.getMessage());

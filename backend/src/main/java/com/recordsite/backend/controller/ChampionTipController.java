@@ -58,15 +58,17 @@ public class ChampionTipController {
     // 수정 — 비밀번호 일치 시 내용 변경. 본문 { password, content }
     @PutMapping("/{tipId}")
     public ResponseEntity<ChampionTipResponse> update(@PathVariable Long tipId,
-                                                      @Valid @RequestBody ChampionTipUpdateRequest request) {
-        return ResponseEntity.ok(championTipService.updateTip(tipId, request));
+                                                      @Valid @RequestBody ChampionTipUpdateRequest request,
+                                                      HttpServletRequest httpRequest) {
+        return ResponseEntity.ok(championTipService.updateTip(tipId, request, actorKeyResolver.resolve(httpRequest)));
     }
 
     // 삭제 — 작성 시 정한 비밀번호가 일치해야 한다. 본문 { password }
     @DeleteMapping("/{tipId}")
     public ResponseEntity<Void> delete(@PathVariable Long tipId,
-                                       @Valid @RequestBody ChampionTipPasswordRequest request) {
-        championTipService.deleteTip(tipId, request.password());
+                                       @Valid @RequestBody ChampionTipPasswordRequest request,
+                                       HttpServletRequest httpRequest) {
+        championTipService.deleteTip(tipId, request.password(), actorKeyResolver.resolve(httpRequest));
         return ResponseEntity.ok().build();
     }
 }

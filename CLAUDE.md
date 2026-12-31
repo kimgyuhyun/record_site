@@ -30,7 +30,7 @@ PLATFORM 0절의 항목이다. 규칙이 이 값에 따라 갈리므로 비워�
 | Runner 위치 | GitHub 호스팅만. CD 는 `ubuntu-latest` 러너가 SSH 로 서버에 붙어 `scripts/deploy.sh` 를 실행한다(`DEPLOY_SSH_KEY`, 호스트키 핀 `DEPLOY_KNOWN_HOSTS`). `.env` 는 서버가 커밋된 `.env.enc`(SOPS+age)를 배포 때 복호화해 만든다. 복호화 키는 서버와 Bitwarden 에만 있고 러너에는 없다 |
 | 엣지 프록시 | 있음. 별도 저장소 `server-infra` 의 Caddy(`edge-caddy`)가 80/443 과 TLS 를 맡고, internal 망 `edge`(10.250.0.0/24)로 `lol-nginx` 에 넘긴다. `lol-nginx` 는 그 대역에서 온 `X-Forwarded-For` 로만 실제 IP 를 복원하고(Caddy 가 클라이언트 값을 버리고 덮어쓴다), 백엔드는 계속 `X-Real-IP` 만 신뢰한다. 속도 제한 키도 복원된 IP 다 |
 | 실사용자와 개인정보 | 없음(혼자 쓰는 수준, 계정 없음). 저장 항목: 팁 작성자 닉네임·본문·비밀번호 해시(`ChampionTip`), 추천·신고자 IP 를 솔트로 해시한 식별자(`ChampionTipInteraction.actorKey`), Riot 공개 게임 데이터(소환사 Riot ID·PUUID, 매치 참가자) |
-| Redis 역할 | 캐시 + 전적 갱신 작업 큐(Redis List). 영속화 꺼짐(`--save ""`), 재시작하면 대기 중인 갱신 요청이 사라진다. 한 인스턴스에 `allkeys-lru` 라 메모리가 차면 큐 키도 쫓겨난다(ARCHITECTURE 10절은 큐가 있는 인스턴스에 noeviction 을 요구한다) |
+| Redis 역할 | 캐시 + 전적 갱신 작업 큐(Redis List) + 팁 비밀번호 시도 횟수 제한(글·요청자 해시마다 1시간). 영속화 꺼짐(`--save ""`), 재시작하면 대기 중인 갱신 요청과 시도 횟수가 사라진다. 시도 횟수 제한은 Redis 에 닿지 못하면 통과시키고 경고 로그를 남긴다(그동안은 nginx 의 IP 별 제한만 남는다). 한 인스턴스에 `allkeys-lru` 라 메모리가 차면 큐 키와 시도 횟수도 쫓겨난다(ARCHITECTURE 10절은 큐가 있는 인스턴스에 noeviction 을 요구한다) |
 | DB 엔진 | MySQL 8 (InnoDB) |
 | 메시지 브로커 | Redis 작업 큐. ARCHITECTURE 13절 중 소비자 멱등, 커밋 후 발행, 재시도 횟수 제한만 적용한다 |
 | 환경 구성 | 로컬 + 프로덕션. 검증 환경 없음 |

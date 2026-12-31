@@ -29,7 +29,7 @@ import static org.mockito.Mockito.when;
 
 // TCP 연결은 되지만 응답이 없는 Redis. 연결 거부와 달리 타임아웃이 있어야만 끝난다.
 @DataRedisTest
-@Import({CacheConfig.class, ChampionStatService.class, RefreshJobStore.class})
+@Import({CacheConfig.class, ChampionStatService.class, RefreshJobStore.class, TipPasswordAttemptLimiter.class})
 class RedisUnresponsiveTest {
 
     // accept 하지 않아도 OS 가 backlog 만큼 연결을 받아 두므로, 접속만 되고 응답은 오지 않는다.
@@ -41,6 +41,7 @@ class RedisUnresponsiveTest {
 
     @Autowired ChampionStatService stats;
     @Autowired RefreshJobStore store;
+    @Autowired TipPasswordAttemptLimiter tipPasswordAttempts;
     @MockitoBean ParticipantRepository participants;
     @MockitoBean MatchBanRepository matchBans;
 
@@ -79,6 +80,13 @@ class RedisUnresponsiveTest {
                 .isInstanceOf(RefreshQueueUnavailableException.class));
         assertTimeoutPreemptively(REQUEST_LIMIT, () -> assertThatThrownBy(() -> store.find("job-1"))
                 .isInstanceOf(RefreshQueueUnavailableException.class));
+    }
+
+    @Test
+    @DisplayName("팁 비밀번호 확인은 횟수를 세지 못해도 몇 초 안에 결과를 준다")
+    void tipPasswordCheckPasses() {
+        assertThat(assertTimeoutPreemptively(REQUEST_LIMIT,
+                () -> tipPasswordAttempts.matches(1L, "actor-key", () -> true))).isTrue();
     }
 
     private static ServerSocket openSilentServer() {
