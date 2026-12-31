@@ -416,17 +416,17 @@ function BiBar({ wPct, wVal, lVal, label }) {
   return (
     <div style={{ display:'flex', alignItems:'center', marginBottom: 5 }}>
       {/* 승리(파랑) 숫자 */}
-      <span style={{ color: T.blue, fontWeight:700, fontSize:13,
-        width:80, textAlign:'right', paddingRight:10, flexShrink:0 }}>{wVal}</span>
+      <span className="team-total" style={{ color: T.blue, fontWeight:700, fontSize:13,
+        textAlign:'right', paddingRight:10, flexShrink:0 }}>{wVal}</span>
       {/* 바 */}
-      <div style={{ flex:1, display:'flex', height:22, borderRadius:3, overflow:'hidden' }}>
+      <div className="team-bar" style={{ flex:1, display:'flex', borderRadius:3, overflow:'hidden' }}>
         {/* 승리 바 (파랑, 오른쪽 정렬) */}
-        <div style={{ width:`${wPct}%`, background: T.blue, minWidth:10,
+        <div className="team-bar-win" style={{ width:`${wPct}%`, background: T.blue, minWidth:10,
           display:'flex', alignItems:'center', justifyContent:'flex-end', paddingRight:6 }}>
           {wPct >= 15 && <span style={{ fontSize:11, color:'#fff', fontWeight:700 }}>{wPct}%</span>}
         </div>
         {/* 중앙 라벨 */}
-        <div style={{ background:'#1a1f2e', flexShrink:0,
+        <div className="team-bar-label" style={{ background:'#1a1f2e', flexShrink:0,
           display:'flex', alignItems:'center', padding:'0 14px' }}>
           <span style={{ fontSize:11, color:T.txtSub, fontWeight:600,
             whiteSpace:'nowrap' }}>{label}</span>
@@ -439,8 +439,8 @@ function BiBar({ wPct, wVal, lVal, label }) {
         </div>
       </div>
       {/* 패배(빨강) 숫자 */}
-      <span style={{ color: T.red, fontWeight:700, fontSize:13,
-        width:80, paddingLeft:10, flexShrink:0 }}>{lVal}</span>
+      <span className="team-total" style={{ color: T.red, fontWeight:700, fontSize:13,
+        paddingLeft:10, flexShrink:0 }}>{lVal}</span>
     </div>
   );
 }
@@ -467,7 +467,7 @@ function TeamDivider({ winRows, loseRows, matchObj, blueIsWin }) {
 
       {/* 오브젝트 행 */}
       {matchObj && (
-        <div style={{ display:'flex', alignItems:'center',
+        <div className="team-objectives" style={{ display:'flex', alignItems:'center',
           justifyContent:'center', gap:6, marginBottom:10 }}>
           {/* 승리팀 오브젝트 */}
           <div style={{ display:'flex', gap:10 }}>
@@ -487,7 +487,7 @@ function TeamDivider({ winRows, loseRows, matchObj, blueIsWin }) {
             ))}
           </div>
           {/* 구분 */}
-          <div style={{ width:1, height:20, background:T.border, margin:'0 8px' }} />
+          <div className="team-objectives-line" style={{ width:1, height:20, background:T.border, margin:'0 8px' }} />
           {/* 패배팀 오브젝트 */}
           <div style={{ display:'flex', gap:10 }}>
             {OBJ_KEYS.map(k => (
@@ -515,18 +515,12 @@ function TeamDivider({ winRows, loseRows, matchObj, blueIsWin }) {
 }
 
 /* ═══════════════════════════════════════════════════════════════
-   그리드 컬럼 정의
-   플레이어 | KDA | 피해량 | 와드 | CS | 아이템(7슬롯×32+gap)
-════════════════════════════════════════════════════════════════ */
-const GRID = '1fr 120px 175px 60px 72px 242px';
-
-/* ═══════════════════════════════════════════════════════════════
    팀 헤더 (패배/승리 라벨 + 컬럼명)
+   - 컬럼 너비(플레이어 | KDA | 피해량 | 와드 | CS | 아이템)는 responsive.css 의 .match-grid
 ════════════════════════════════════════════════════════════════ */
 function TeamHeader({ label }) {
   return (
-    <div style={{
-      display: 'grid', gridTemplateColumns: GRID,
+    <div className="match-grid" style={{
       alignItems: 'center', padding: '8px 16px',
       // 헤더 밴드에 배경색 + 또렷한 경계선으로 본문 행과 확실히 구분
       background: '#1a1f2b',
@@ -582,8 +576,7 @@ function PlayerRow({ row, championKeyById, spellMap, runeIconById, styleIconById
     : (isWin ? 'rgba(83,131,243,0.08)' : 'rgba(232,64,87,0.08)');
 
   return (
-    <div style={{
-      display: 'grid', gridTemplateColumns: GRID,
+    <div className="match-grid" style={{
       alignItems: 'center', minHeight: 62,
       padding: '0 16px',
       background: rowBg,
@@ -624,6 +617,7 @@ function PlayerRow({ row, championKeyById, spellMap, runeIconById, styleIconById
           <div
             onClick={() => onSummonerClick?.(row.gameName, row.tagLine)}
             title={riotIdText(row)}
+            className="player-link"
             style={{
               color: T.txtName, fontSize: 13, fontWeight: isMe ? 700 : 500,
               whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
@@ -729,7 +723,7 @@ function TeamSection({ rows, championKeyById, spellMap, runeIconById, styleIconB
       : 'rgba(232,64,87,0.05)';
 
   return (
-    <div style={{ background: teamBg }}>
+    <div className="match-table-scroll" style={{ background: teamBg }}>
       <TeamHeader label={label} />
       {rows.map(row => (
         <PlayerRow
@@ -760,48 +754,50 @@ function ArenaDetail({ rows, championKeyById, spellMap, runeIconById, styleIconB
   const subteams = groupArenaSubteams(rows);
 
   return (
-    <div style={{
-      overflowX: 'auto', minWidth: 820,
+    <div className="match-detail" style={{
       fontFamily: 'Pretendard, "Apple SD Gothic Neo", -apple-system, sans-serif',
       background: T.tabBg,
     }}>
-      <TeamHeader label="순위" />
-      {subteams.map((duo, i) => {
-        const placement = duo[0].subteamPlacement ?? duo[0].placement;
-        const teamName  = arenaTeamName(duo[0].playerSubteamId);
-        const mine  = duo.some(r => r.puuid === myPuuid);
-        const color = placementColor(placement);
-        return (
-          <div key={duo[0].playerSubteamId ?? i}>
-            {/* 등수 + 팀 이름 라벨 바 (예: #1 돌거북팀) */}
-            <div style={{
-              padding: '5px 16px', background: `${color}1a`,
-              borderBottom: `1px solid ${T.border}`,
-              display: 'flex', alignItems: 'center', gap: 8,
-            }}>
-              <span style={{ color, fontWeight: 800, fontSize: 13 }}>#{placement}</span>
-              {teamName && <span style={{ color: '#c8d0e0', fontWeight: 700, fontSize: 13 }}>{teamName}팀</span>}
-              {mine && <span style={{ color: T.txtSub, fontSize: 11, fontWeight: 600 }}>내 팀</span>}
+      <p className="scroll-hint">표를 옆으로 밀면 더 볼 수 있습니다</p>
+      <div className="match-table-scroll">
+        <TeamHeader label="순위" />
+        {subteams.map((duo, i) => {
+          const placement = duo[0].subteamPlacement ?? duo[0].placement;
+          const teamName  = arenaTeamName(duo[0].playerSubteamId);
+          const mine  = duo.some(r => r.puuid === myPuuid);
+          const color = placementColor(placement);
+          return (
+            <div key={duo[0].playerSubteamId ?? i}>
+              {/* 등수 + 팀 이름 라벨 바 (예: #1 돌거북팀) */}
+              <div style={{
+                padding: '5px 16px', background: `${color}1a`,
+                borderBottom: `1px solid ${T.border}`,
+                display: 'flex', alignItems: 'center', gap: 8,
+              }}>
+                <span style={{ color, fontWeight: 800, fontSize: 13 }}>#{placement}</span>
+                {teamName && <span style={{ color: '#c8d0e0', fontWeight: 700, fontSize: 13 }}>{teamName}팀</span>}
+                {mine && <span style={{ color: T.txtSub, fontSize: 11, fontWeight: 600 }}>내 팀</span>}
+              </div>
+              {duo.map(row => (
+                <PlayerRow
+                  key={row.puuid + (row.participantId ?? '')}
+                  row={row}
+                  championKeyById={championKeyById}
+                  spellMap={spellMap}
+                  runeIconById={runeIconById}
+                  styleIconById={styleIconById}
+                  onSummonerClick={onSummonerClick}
+                  maxDealt={maxDealt} maxTaken={maxTaken}
+                  isMe={row.puuid === myPuuid}
+                  gameDuration={gameDur}
+                  isWin={placement <= 3}
+                  isArena
+                />
+              ))}
             </div>
-            {duo.map(row => (
-              <PlayerRow
-                key={row.puuid + (row.participantId ?? '')}
-                row={row}
-                championKeyById={championKeyById}
-                spellMap={spellMap}
-                runeIconById={runeIconById}
-                styleIconById={styleIconById}
-                onSummonerClick={onSummonerClick}
-                maxDealt={maxDealt} maxTaken={maxTaken}
-                isMe={row.puuid === myPuuid}
-                gameDuration={gameDur}
-                isWin={placement <= 3}
-                isArena
-              />
-            ))}
-          </div>
-        );
-      })}
+          );
+        })}
+      </div>
     </div>
   );
 }
@@ -840,11 +836,11 @@ function DetailTable({ rows, championKeyById, spellMap, runeIconById, styleIconB
   const gameDur    = matchObj?.gameDuration ?? 0;
 
   return (
-    <div style={{
-      overflowX: 'auto', minWidth: 820,
+    <div className="match-detail" style={{
       fontFamily: 'Pretendard, "Apple SD Gothic Neo", -apple-system, sans-serif',
       background: T.tabBg,
     }}>
+      <p className="scroll-hint">표를 옆으로 밀면 더 볼 수 있습니다</p>
       <TeamSection
         rows={blueWin ? blue : red} championKeyById={championKeyById} spellMap={spellMap}
         runeIconById={runeIconById} styleIconById={styleIconById}
@@ -882,7 +878,7 @@ function ArenaMiniList({ parts, championKeyById, myPuuid, onSummonerClick }) {
   const myDuo = parts.filter(r => r.playerSubteamId === mySubteamId);
   if (!myDuo.length) return null;
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 3, flexShrink: 0 }}>
+    <div className="match-row-players" style={{ display: 'flex', flexDirection: 'column', gap: 3, flexShrink: 0 }}>
       {myDuo.map(r => (
         <div key={r.puuid} style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
           <ChampionIcon championId={r.championId} championKeyById={championKeyById}
@@ -890,11 +886,12 @@ function ArenaMiniList({ parts, championKeyById, myPuuid, onSummonerClick }) {
           <span
             onClick={(e) => { e.stopPropagation(); onSummonerClick?.(r.gameName, r.tagLine); }}
             title={riotIdText(r)}
+            className="player-link match-row-player-name"
             style={{
               fontSize: 11, color: r.puuid === myPuuid ? T.txtName : T.txtSub,
               fontWeight: r.puuid === myPuuid ? 700 : 400,
               whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
-              maxWidth: 66, cursor: 'pointer',
+              cursor: 'pointer',
             }}
             onMouseEnter={e => { e.currentTarget.style.textDecoration = 'underline'; }}
             onMouseLeave={e => { e.currentTarget.style.textDecoration = 'none'; }}
@@ -1201,7 +1198,7 @@ function BuildView({ row, championKeyById, runeTree }) {
               <React.Fragment key={gi}>
                 <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
                   <div style={{
-                    display: 'flex', gap: 3, padding: '5px 6px',
+                    display: 'flex', flexWrap: 'wrap', gap: 3, padding: '5px 6px',
                     background: 'rgba(255,255,255,0.03)',
                     border: `1px solid ${T.border}`, borderRadius: 6,
                   }}>
@@ -1379,7 +1376,7 @@ function TeamAnalysis({ rows, championKeyById, championNameById, matchId }) {
             </span>
           </div>
           {/* 2열 패널 그리드 */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(430px, 1fr))', gap: '26px 34px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(430px, 100%), 1fr))', gap: '26px 34px' }}>
             {TEAM_STATS.map(s => (
               <StatComparePanel key={s.title} title={s.title} valueOf={s.valueOf}
                 winRows={winRows} loseRows={loseRows} championKeyById={championKeyById} />
@@ -1478,7 +1475,7 @@ function MatchCard({ match, championKeyById, championNameById, spellMap, runeIco
       background: T.bg,
     }}>
       {/* ── 요약 행 ── */}
-      <div style={{
+      <div className="match-row" style={{
         display: 'flex', alignItems: 'center',
         padding: '10px 14px', gap: 10,
         background: cardBg,
@@ -1525,7 +1522,7 @@ function MatchCard({ match, championKeyById, championNameById, spellMap, runeIco
         )}
 
         {/* KDA (가운데 정렬, 좁은 컬럼) */}
-        <div style={{ flexShrink: 0, width: 96, textAlign: 'center' }}>
+        <div className="match-row-kda" style={{ flexShrink: 0, width: 96, textAlign: 'center' }}>
           <div style={{ fontSize: 16, fontWeight: 700, whiteSpace: 'nowrap' }}>
             <span style={{ color: T.txtKills }}>{match.myKills}</span>
             <span style={{ color: T.txtMuted }}> / </span>
@@ -1540,7 +1537,7 @@ function MatchCard({ match, championKeyById, championNameById, spellMap, runeIco
         </div>
 
         {/* 스탯: 킬관여 / CS / 평균티어 (KDA와 분리해 가로 폭을 채움) */}
-        <div style={{ flexShrink: 0, width: 122, display: 'flex',
+        <div className="match-row-stats" style={{ flexShrink: 0, width: 122, display: 'flex',
           flexDirection: 'column', gap: 3, fontSize: 11, color: T.txtSub }}>
           <div>킬관여 <span style={{ color: T.txtPrimary, fontWeight: 600 }}>{myKillPct}%</span></div>
           <div>
@@ -1552,12 +1549,12 @@ function MatchCard({ match, championKeyById, championNameById, spellMap, runeIco
         </div>
 
         {/* 아이템 */}
-        <div style={{ flexShrink: 0 }}>
+        <div className="match-row-items" style={{ flexShrink: 0 }}>
           <ItemSlots itemIds={items} />
         </div>
 
-        {/* 신축 스페이서 — 내 정보(좌)와 팀 목록/버튼(우) 사이 잔여 공간만 흡수(작게) */}
-        <div style={{ flex: 1, minWidth: 16 }} />
+        {/* 신축 스페이서 — 내 정보(좌)와 팀 목록/버튼(우) 사이 잔여 공간만 흡수(작게). 좁은 폭에서는 줄을 나누는 자리 */}
+        <div className="match-row-spacer" />
 
         {/* 미니 참가자 목록 — 아레나는 등수별 듀오, 그 외는 블루/레드 */}
         {match.participantSummaryDtos?.length > 0 && (
@@ -1569,9 +1566,9 @@ function MatchCard({ match, championKeyById, championNameById, spellMap, runeIco
               onSummonerClick={onSummonerClick}
             />
           ) : (
-          <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
+          <div className="match-row-players" style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
             {[100, 200].map(teamId => (
-              <div key={teamId} style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+              <div key={teamId} className="match-row-team" style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
                 {match.participantSummaryDtos.filter(r => r.teamId === teamId).map(r => (
                   <div key={r.puuid} style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
                     <ChampionIcon
@@ -1583,11 +1580,12 @@ function MatchCard({ match, championKeyById, championNameById, spellMap, runeIco
                     <span
                       onClick={(e) => { e.stopPropagation(); onSummonerClick?.(r.gameName, r.tagLine); }}
                       title={riotIdText(r)}
+                      className="player-link match-row-player-name"
                       style={{
                         fontSize: 11, color: r.puuid === match.myPuuid ? T.txtName : T.txtSub,
                         fontWeight: r.puuid === match.myPuuid ? 700 : 400,
                         whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
-                        maxWidth: 66, cursor: 'pointer',
+                        cursor: 'pointer',
                       }}
                       onMouseEnter={e => { e.currentTarget.style.textDecoration = 'underline'; }}
                       onMouseLeave={e => { e.currentTarget.style.textDecoration = 'none'; }}
@@ -1603,9 +1601,9 @@ function MatchCard({ match, championKeyById, championNameById, spellMap, runeIco
         {/* 토글 버튼 — 우측 끝 전체 높이 스트립 + 승/패 색 체브론 */}
         <button onClick={() => onToggle(match.matchId)}
           aria-label={isExpanded ? '접기' : '상세 보기'}
+          className="match-row-toggle"
           style={{
             alignSelf: 'stretch',
-            margin: '-10px -14px -10px 0',   // 요약 행 패딩 상쇄 → 카드 우측 끝까지 채움
             padding: '0 14px',
             background: accentSoft,
             border: 'none', borderLeft: `1px solid ${T.border}`,

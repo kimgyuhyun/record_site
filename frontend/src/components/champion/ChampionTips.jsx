@@ -221,7 +221,7 @@ export default function ChampionTips({ championId, championName }) {
           <div style={{ color: C.muted, fontSize: 11.5, marginBottom: 8, lineHeight: 1.5 }}>
             나만의 {championName} 플레이 팁을 남겨주세요. 비속어·음란성 글은 예고 없이 삭제될 수 있습니다.
           </div>
-          <div style={{ display: 'flex', gap: 8, alignItems: 'stretch' }}>
+          <div className="phone-stack" style={{ gap: 8 }}>
             <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 8 }}>
               <div style={{ display: 'flex', gap: 8 }}>
                 <input
@@ -229,6 +229,7 @@ export default function ChampionTips({ championId, championName }) {
                   onChange={e => setNickname(e.target.value)}
                   maxLength={NICK_MAX}
                   placeholder="닉네임"
+                  className="tip-input"
                   style={{ ...inputStyle, flex: 1 }}
                 />
                 <input
@@ -252,8 +253,9 @@ export default function ChampionTips({ championId, championName }) {
             <button
               onClick={submit}
               disabled={submitting}
+              className="tip-submit"
               style={{
-                width: 80, flexShrink: 0, background: C.accent, color: '#fff', border: 'none',
+                flexShrink: 0, background: C.accent, color: '#fff', border: 'none',
                 borderRadius: 8, fontSize: 14, fontWeight: 800, cursor: submitting ? 'default' : 'pointer',
                 opacity: submitting ? 0.6 : 1, fontFamily: 'inherit',
               }}
@@ -267,7 +269,7 @@ export default function ChampionTips({ championId, championName }) {
             {[{ k: 'popular', l: '인기순' }, { k: 'recent', l: '최신순' }].map(t => {
               const active = sort === t.k;
               return (
-                <button key={t.k} onClick={() => setSort(t.k)} style={{
+                <button key={t.k} onClick={() => setSort(t.k)} className="small-button" style={{
                   background: active ? C.accent : 'transparent',
                   border: `1px solid ${active ? C.accent : C.line}`,
                   color: active ? '#fff' : C.sub,
@@ -310,9 +312,9 @@ export default function ChampionTips({ championId, championName }) {
                   <><Dot /><span style={{ color: C.muted, fontSize: 11.5 }}>버전 {tip.patchVersion}</span></>
                 )}
                 <span style={{ marginLeft: 'auto', display: 'inline-flex', gap: 6 }}>
-                  <button onClick={() => startEdit(tip)} style={tipActionBtn}>수정</button>
-                  <button onClick={() => remove(tip)} style={tipActionBtn}>삭제</button>
-                  <button onClick={() => report(tip)} style={tipActionBtn}>신고</button>
+                  <button onClick={() => startEdit(tip)} className="tip-action" style={tipActionBtn}>수정</button>
+                  <button onClick={() => remove(tip)} className="tip-action" style={tipActionBtn}>삭제</button>
+                  <button onClick={() => report(tip)} className="tip-action" style={tipActionBtn}>신고</button>
                 </span>
               </div>
               {editingId === tip.id ? (
@@ -324,9 +326,9 @@ export default function ChampionTips({ championId, championName }) {
                   <div style={{ display: 'flex', gap: 6 }}>
                     <input type="password" value={editPassword} onChange={e => setEditPassword(e.target.value)}
                       maxLength={30} placeholder="비밀번호" style={{ ...inputStyle, width: 120 }} />
-                    <button onClick={() => saveEdit(tip)}
+                    <button onClick={() => saveEdit(tip)} className="tip-action"
                       style={{ ...tipActionBtn, background: C.accent, color: '#fff', borderColor: C.accent }}>저장</button>
-                    <button onClick={cancelEdit} style={tipActionBtn}>취소</button>
+                    <button onClick={cancelEdit} className="tip-action" style={tipActionBtn}>취소</button>
                   </div>
                 </div>
               ) : (
@@ -351,7 +353,7 @@ export default function ChampionTips({ championId, championName }) {
 
 function VoteArrow({ dir, active, disabled, onClick }) {
   return (
-    <button onClick={onClick} disabled={disabled} style={{
+    <button onClick={onClick} disabled={disabled} className="small-button" style={{
       background: 'none', border: 'none', padding: 0, lineHeight: 1,
       cursor: disabled ? 'default' : 'pointer',
       color: active ? '#5b9bd5' : '#5a5a63',
@@ -366,7 +368,7 @@ function Dot() {
 
 function Toggle({ label, on, onToggle }) {
   return (
-    <button onClick={onToggle} style={{
+    <button onClick={onToggle} className="small-button" style={{
       display: 'inline-flex', alignItems: 'center', gap: 6, background: 'none', border: 'none',
       cursor: 'pointer', fontFamily: 'inherit', padding: 0,
     }}>
@@ -393,6 +395,6 @@ const inputStyle = {
 
 const tipActionBtn = {
   background: 'transparent', border: '1px solid #3a3a43',
-  color: '#6c6c75', fontSize: 11, padding: '2px 8px', borderRadius: 5,
+  color: '#6c6c75', fontSize: 11, borderRadius: 5,
   cursor: 'pointer', fontFamily: 'inherit',
 };

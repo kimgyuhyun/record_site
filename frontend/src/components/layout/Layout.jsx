@@ -7,7 +7,7 @@ export default function Layout({ children, region, setRegion }) {
     <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
       <Header region={region} setRegion={setRegion} />
       <main style={{
-        paddingTop: 52,
+        paddingTop: 'var(--header-height)',
         flex: 1,
         background: '#0d1520',
       }}>

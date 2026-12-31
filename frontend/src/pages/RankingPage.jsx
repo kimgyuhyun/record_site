@@ -65,7 +65,7 @@ export default function RankingPage() {
   };
 
   return (
-    <div style={{ maxWidth: 1000, margin: '0 auto', padding: '20px 20px 48px' }}>
+    <div className="ranking-page" style={{ maxWidth: 1000, margin: '0 auto', padding: '20px 20px 48px' }}>
       <h1 style={{ color: '#e8edf4', fontSize: 20, fontWeight: 800, margin: '0 0 4px' }}>
         랭킹
       </h1>
@@ -94,14 +94,15 @@ export default function RankingPage() {
         <Pager page={page} totalPages={totalPages} onChange={setPage} />
       )}
 
-      <div style={cardStyle}>
+      <p className="scroll-hint">표를 옆으로 밀면 더 볼 수 있습니다</p>
+      <div className="data-table" style={cardStyle}>
         <Row header>
-          <Cell w={56} align="center">#</Cell>
-          <Cell flex>플레이어</Cell>
-          <Cell w={120}>티어</Cell>
-          <Cell w={80} align="right">LP</Cell>
-          <Cell w={150} align="right">승률</Cell>
-          <Cell w={180}>모스트 챔피언</Cell>
+          <Cell className="col-rank" align="center">#</Cell>
+          <Cell className="col-name">플레이어</Cell>
+          <Cell className="ranking-tier">티어</Cell>
+          <Cell className="ranking-lp" align="right">LP</Cell>
+          <Cell className="ranking-win-rate" align="right">승률</Cell>
+          <Cell className="ranking-most">모스트 챔피언</Cell>
         </Row>
 
         {isError && <StatusRow>랭킹을 불러오지 못했습니다.</StatusRow>}
@@ -119,25 +120,25 @@ export default function RankingPage() {
           const clickable = !!row.gameName;
           return (
             <Row key={row.rankPosition} onClick={clickable ? () => goToSummoner(row) : undefined}>
-              <Cell w={56} align="center">
+              <Cell className="col-rank" align="center">
                 <span style={{ color: '#8899aa', fontWeight: 700, fontSize: 13 }}>{row.rankPosition}</span>
               </Cell>
-              <Cell flex>
-                <span style={{ color: '#dbe2ea', fontSize: 13.5, fontWeight: 600,
-                  overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              <Cell className="col-name">
+                <span className="wrapping-name" style={{ color: '#dbe2ea', fontSize: 13.5, fontWeight: 600,
+                  overflow: 'hidden', textOverflow: 'ellipsis' }}>
                   {row.gameName
                     ? <>{row.gameName}<span style={{ color: '#5a6b7e' }}>#{row.tagLine}</span></>
                     : <span style={{ color: '#5a6b7e' }}>이름 해소 중…</span>}
                 </span>
               </Cell>
-              <Cell w={120}>
+              <Cell className="ranking-tier">
                 <span style={{ fontSize: 11, fontWeight: 700, color: tier.fg, background: tier.bg,
                   padding: '3px 9px', borderRadius: 4 }}>{tier.label}</span>
               </Cell>
-              <Cell w={80} align="right">
+              <Cell className="ranking-lp" align="right">
                 <span style={{ color: '#dbe2ea', fontSize: 13, fontWeight: 600 }}>{row.leaguePoints.toLocaleString()}</span>
               </Cell>
-              <Cell w={150} align="right">
+              <Cell className="ranking-win-rate" align="right">
                 <span style={{ color: '#8899aa', fontSize: 12 }}>
                   {row.wins}승 {row.losses}패
                   <span style={{ color: winRateColor(row.winRate), marginLeft: 6, fontWeight: 700 }}>
@@ -145,7 +146,7 @@ export default function RankingPage() {
                   </span>
                 </span>
               </Cell>
-              <Cell w={180}>
+              <Cell className="ranking-most">
                 <div style={{ display: 'flex', gap: 4 }}>
                   {(row.mostChampionIds ?? []).map(id => {
                     const key = championKeyById[id];
@@ -210,9 +211,10 @@ function Row({ children, header, onClick }) {
   return (
     <div
       onClick={onClick}
+      className={header ? 'data-row data-row-head' : 'data-row'}
       style={{
-        display: 'flex', alignItems: 'center', gap: 8,
-        padding: header ? '10px 16px' : '9px 16px',
+        display: 'flex', alignItems: 'center',
+        paddingBlock: header ? 10 : 9,
         borderBottom: '1px solid #1a2433',
         background: header ? '#101826' : 'transparent',
         cursor: clickable ? 'pointer' : 'default',
@@ -226,10 +228,10 @@ function Row({ children, header, onClick }) {
   );
 }
 
-function Cell({ children, w, flex, align = 'left' }) {
+function Cell({ children, className, align = 'left' }) {
   return (
-    <div style={{
-      width: flex ? undefined : w, flex: flex ? 1 : undefined, minWidth: 0,
+    <div className={className} style={{
+      minWidth: 0,
       textAlign: align, color: '#5a6b7e', fontSize: 12, fontWeight: 600,
     }}>
       {children}
@@ -249,5 +251,4 @@ const cardStyle = {
   background: '#151d2e',
   border: '1px solid #1f2a3a',
   borderRadius: 8,
-  overflow: 'hidden',
 };

@@ -31,7 +31,7 @@ export default function HomeSidebar() {
       <Panel
         title="최근 검색"
         action={recent.length > 0 && (
-          <button onClick={clearRecentSearches} style={linkBtnStyle}>전체 삭제</button>
+          <button onClick={clearRecentSearches} className="small-button" style={linkBtnStyle}>전체 삭제</button>
         )}>
         {recent.length === 0
           ? <EmptyText>최근 검색한 소환사가 없습니다.</EmptyText>
@@ -52,7 +52,7 @@ function Row({ item, favored, onOpen, onStar, onRemove }) {
       display: 'flex', alignItems: 'center', gap: 8, padding: '8px 12px',
       borderTop: '1px solid #1a2433',
     }}>
-      <button onClick={onStar} title={favored ? '즐겨찾기 해제' : '즐겨찾기'}
+      <button onClick={onStar} className="small-button" title={favored ? '즐겨찾기 해제' : '즐겨찾기'}
         style={{ ...iconBtnStyle, color: favored ? '#ffb454' : '#48566a' }}>
         {favored ? '★' : '☆'}
       </button>
@@ -66,7 +66,7 @@ function Row({ item, favored, onOpen, onStar, onRemove }) {
         {item.sub && <div style={{ color: '#5a6b7e', fontSize: 11 }}>{item.sub}</div>}
       </button>
 
-      <button onClick={onRemove} title="삭제" style={{ ...iconBtnStyle, color: '#48566a', fontSize: 15 }}>
+      <button onClick={onRemove} className="small-button" title="삭제" style={{ ...iconBtnStyle, color: '#48566a', fontSize: 15 }}>
         ×
       </button>
     </div>

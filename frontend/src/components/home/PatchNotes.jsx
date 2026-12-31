@@ -44,7 +44,7 @@ export default function PatchNotes() {
         <h3 style={{ margin: 0, color: '#e2e8f0', fontSize: 14, fontWeight: 700 }}>
           {currentLabel} 패치 노트
         </h3>
-        <a href={PATCH_NOTES_INDEX_URL} target="_blank" rel="noreferrer"
+        <a href={PATCH_NOTES_INDEX_URL} target="_blank" rel="noreferrer" className="small-button"
           style={{ color: '#5383e8', fontSize: 11, textDecoration: 'none' }}>
           전체 보기 →
         </a>

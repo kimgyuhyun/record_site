@@ -81,7 +81,7 @@ export default function TimelineModal({ matchId, winTeamId, championKeyById = {}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between',
           padding: '12px 16px', borderBottom: '1px solid #3c4350' }}>
           <span style={{ fontSize: 15, fontWeight: 800 }}>타임라인</span>
-          <button onClick={onClose} style={{ background: 'none', border: 'none', color: '#9aa7b4',
+          <button onClick={onClose} className="timeline-close" style={{ background: 'none', border: 'none', color: '#9aa7b4',
             fontSize: 20, cursor: 'pointer', lineHeight: 1 }}>×</button>
         </div>
 
@@ -104,7 +104,7 @@ export default function TimelineModal({ matchId, winTeamId, championKeyById = {}
             {/* 골드 차이 그래프 + 시간 슬라이더 */}
             <GoldGraph data={data} effMinute={effMinute} />
             <div style={{ marginTop: 6 }}>
-              <input type="range" min={0} max={maxMinute} value={effMinute}
+              <input type="range" className="timeline-slider" min={0} max={maxMinute} value={effMinute}
                 onChange={e => setAtMinute(Number(e.target.value))}
                 style={{ width: '100%' }} />
               <div style={{ display: 'flex', justifyContent: 'space-between', color: '#7a8a9e', fontSize: 11 }}>
@@ -146,7 +146,7 @@ function RosterBar({ data, winTeamId, champImg, champKo, showKill, setShowKill, 
     </div>
   );
   const check = (on, set, text) => (
-    <label style={{ display: 'flex', alignItems: 'center', gap: 5, cursor: 'pointer', color: '#cdd6e2', fontSize: 13 }}>
+    <label className="timeline-check" style={{ display: 'flex', alignItems: 'center', gap: 5, cursor: 'pointer', color: '#cdd6e2', fontSize: 13 }}>
       <input type="checkbox" checked={on} onChange={e => set(e.target.checked)} />{text}
     </label>
   );
@@ -165,7 +165,6 @@ function RosterBar({ data, winTeamId, champImg, champKo, showKill, setShowKill, 
 }
 
 function EventMap({ data, effMinute, showKill, showTower, teamColor, pidMap }) {
-  const size = 380;
   const cutoff = (effMinute + 1) * 60000; // 선택 분까지 발생한 이벤트
   const markers = data.events.filter(e => {
     if (e.timestamp > cutoff) return false;
@@ -174,31 +173,31 @@ function EventMap({ data, effMinute, showKill, showTower, teamColor, pidMap }) {
     if (e.category === 'BUILDING_KILL') return showTower;
     return true; // 엘리트 몬스터는 항상 표시
   });
-  const px = (x) => (x / MAP_MAX) * size;
-  const py = (y) => (1 - y / MAP_MAX) * size; // Riot y는 위로 증가 → 화면은 반전
+  // 지도 한 변(--map-size)은 화면 폭에 따라 달라지므로 위치는 비율로 둔다. half 는 표식 크기의 절반.
+  const px = (x, half) => `calc(var(--map-size) * ${x / MAP_MAX} - ${half}px)`;
+  const py = (y, half) => px(MAP_MAX - y, half); // Riot y는 위로 증가 → 화면은 반전
 
   return (
-    <div style={{
-      width: size, height: size, flexShrink: 0, position: 'relative',
+    <div className="timeline-map" style={{
+      flexShrink: 0, position: 'relative',
       backgroundImage: 'url(/static/map/map.png)', backgroundSize: 'cover', backgroundPosition: 'center',
       border: '1px solid #3c4350', borderRadius: 8, overflow: 'hidden',
     }}>
       {markers.map((e, i) => {
-        const left = px(e.x), top = py(e.y);
         if (e.category === 'CHAMPION_KILL') {
           const color = teamColor(pidMap[e.killerId]?.teamId);
           return <span key={i} title={fmtClock(e.timestamp)} style={{
-            position: 'absolute', left: left - 4, top: top - 4, width: 8, height: 8,
+            position: 'absolute', left: px(e.x, 4), top: py(e.y, 4), width: 8, height: 8,
             borderRadius: '50%', background: color, border: '1px solid rgba(0,0,0,0.5)' }} />;
         }
         if (e.category === 'BUILDING_KILL') {
           return <span key={i} title={`${fmtClock(e.timestamp)} 포탑`} style={{
-            position: 'absolute', left: left - 4, top: top - 4, width: 8, height: 8,
+            position: 'absolute', left: px(e.x, 4), top: py(e.y, 4), width: 8, height: 8,
             background: teamColor(e.teamId === 100 ? 200 : 100), border: '1px solid #000' }} />;
         }
         // 엘리트 몬스터 = 마름모
         return <span key={i} title={`${fmtClock(e.timestamp)} ${MONSTER_KO[e.monsterType] || ''}`} style={{
-          position: 'absolute', left: left - 5, top: top - 5, width: 10, height: 10,
+          position: 'absolute', left: px(e.x, 5), top: py(e.y, 5), width: 10, height: 10,
           background: '#f0a800', transform: 'rotate(45deg)', border: '1px solid #000' }} />;
       })}
     </div>
@@ -216,7 +215,7 @@ function EventFeed({ data, champImg, champKo, teamColor, pidMap }) {
     );
   };
   return (
-    <div style={{ flex: 1, minWidth: 300, maxHeight: 380, overflowY: 'auto',
+    <div className="timeline-feed" style={{ maxHeight: 380, overflowY: 'auto',
       border: '1px solid #3c4350', borderRadius: 8, background: '#21252d' }}>
       {data.events.map((e, i) => {
         const minute = Math.floor(e.timestamp / 60000);

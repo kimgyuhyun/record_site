@@ -40,7 +40,7 @@ export default function MatchFilterBar({ value = 'ALL', onChange }) {
   const pick = (key) => { onChange?.(key); setOpen(false); };
 
   return (
-    <div style={{
+    <div className="match-filter-bar" style={{
       display: 'flex', alignItems: 'center', gap: 2,
       background: C.panel, border: `1px solid ${C.panelBorder}`,
       borderRadius: 8, padding: '2px 6px',
@@ -51,7 +51,7 @@ export default function MatchFilterBar({ value = 'ALL', onChange }) {
       ))}
 
       {/* 큐 타입 드롭다운 */}
-      <div style={{ position: 'relative' }}>
+      <div className="match-filter-dropdown">
         <TabButton label={dropdownLabel} active={dropdownActive}
           onClick={() => setOpen(o => !o)}>
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none"
